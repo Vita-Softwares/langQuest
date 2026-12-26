@@ -113,7 +113,7 @@ the provider-reported `usage.cost` always wins for the `ai_requests` ledger.
   when asked with `stream: true`.
 - Balade à Moscou does not use this package: its Worker asks `openai/gpt-6-luna` on OpenRouter first and falls back
   to Workers AI (`apps/mobile_flutter/tool/moscow/README.md`).
-- Built 2026-12-26, not deployed: a voice a learner is waiting on (`live: true`: a call reply or opening line that
+- Built and deployed 2026-12-26: a voice a learner is waiting on (`live: true`: a call reply or opening line that
   no script holds) asks `google/gemini-3.8-flash-lite-tts` first, once, then the voice's own model
   (`LIVE_VOICE_MODEL`, `liveModelFor` in `packages/ai/src/speech/voices.ts`). Shared approved content keeps the
   voice's own model, so no stored clip or cache key changes. The game Worker does the same for a resident's reply

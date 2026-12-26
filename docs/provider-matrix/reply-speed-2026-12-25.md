@@ -158,11 +158,17 @@ above: 24 requests, $0.012684. One try of each, so these are single figures, not
 - **Measured, not heard.** The owner received the six clips on 2026-12-26: the same line by both models in the
   female voice (short and long), the suggested answer and the Spanish line on the lighter model.
 
-## The lighter voice for live replies (built 2026-12-26, not deployed)
+## The lighter voice for live replies (built and deployed 2026-12-26)
 
-Built at the owner's request after the first two voice rounds. The switch itself is checked by unit tests only, and
-neither Worker was deployed. Five of the six voices it can ask were then tried on the lighter model with the
-product's own requests (third round above).
+Built at the owner's request after the first two voice rounds. Three more of the voices it can ask were then tried
+on the lighter model with the product's own requests (third round above), which makes five of the six (bullet
+"Voices" below), and the owner received the clips. On their word it was merged (`master` `98ec3473`) and deployed
+the same day: `langquest-api` version `d415ad9d-574f-4fcc-9dc3-64b794d2d031` at 19:40 UTC, then
+`langquest-moscow-pilot` version `e0d1243c-4f33-428b-9336-c904224dc6cf` at 19:41 UTC. The versions to roll back
+to are in `docs/HANDOFF.md`, row "Conversation speed". The switch itself is checked by unit tests. On the deployed
+Workers only free checks were run: the same answers as before on health, on refusals without a sign-in and on
+origin rules, the same settings and secrets, no error counted, and the live code is byte for byte the build of
+`master`. No paid request was sent through them, so nobody has yet heard the switch in a real call or in the game.
 
 - **What moves.** A line a learner is waiting on and that is never stored. In a call: a reply or an opening line
   that no script holds, and a character's own line asked again through `POST /v1/speech/synthesize`. In Balade à
@@ -218,7 +224,7 @@ product's own requests (third round above).
   `google/gemini-3.8-flash-tts`; its reason is not written down.
 - **Cost records.** The game's budget prices a live reply as the lighter model (`route: 'live'`) and the safety net
   as the current one. An API deployed without this change prices both as the current model, so the two Workers can
-  be deployed in either order.
+  be deployed, and rolled back, in either order. The API went first.
 
 ## Verified request shapes
 
@@ -233,11 +239,11 @@ Sent to the live API and answered on 2026-12-25, each as a stream:
 
 ## Open
 
-- The voices: the switch for live replies is built and not deployed (section above). Every voice of the Russian
-  course and of the game has answered on the lighter model, and a longer line was timed. Left before a deploy: the
-  owner's ear on the clips (the same line by both models, and the louder clips of the host "Google"). Still
-  untried on the lighter model: `Sulafat` (one French voice and the Haitian Creole female voice of calls). After a
-  deploy: a real call and a conversation in the game on the deployed Workers.
+- The voices: the switch for live replies is deployed (section above). Still to come: the owner's ear in a real
+  call and in a conversation of the game on the deployed Workers, where one character now speaks scripted lines
+  with the current model and free replies with the lighter one, and where a clip of the host "Google" can be
+  louder. Still untried on the lighter model: `Sulafat` (one French voice and the Haitian Creole female voice of
+  calls). Not healed: a lighter model that hangs.
 - Transcription: nothing to change on these figures. A learner's own recording (compressed, with room noise) is
   still unmeasured.
 - Hints on GPT 6 Luna (0.87 s in one try, against 2.2–2.75 s on Haiku): a few more tries before changing the route.
