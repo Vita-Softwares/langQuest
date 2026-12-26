@@ -14,7 +14,7 @@
  */
 import type { ReasoningEffort } from '@langquest/contracts';
 import { newId, sleepMs, bytesToBase64 } from '../util';
-import { PricingTable, type ModelCatalogEntry } from './pricing';
+import { guessSpeechSeconds, PricingTable, type ModelCatalogEntry } from './pricing';
 import { modelsAccepting } from './reasoning';
 import { redactChatRequest, redactErrorMessage } from './redact';
 
@@ -236,6 +236,10 @@ export interface SpeechResponse {
   sampleRateHz: number | null;
   channels: number | null;
   characters: number;
+  /**
+   * From the pricing table (a speech answer carries no cost of its own): the characters of the text, plus the sound
+   * of the clip for a model that bills its sound by token. `null` when the model is unknown.
+   */
   estimatedCostUsd: number | null;
   latencyMs: number;
 }
@@ -296,6 +300,17 @@ const parsePcmContentType = (ct: string | null): { sampleRateHz: number | null; 
   const rate = /rate=(\d+)/i.exec(ct);
   const ch = /channels=(\d+)/i.exec(ct);
   return { sampleRateHz: rate ? Number(rate[1]) : null, channels: ch ? Number(ch[1]) : null };
+};
+
+/**
+ * Seconds of sound in a speech answer, for its cost. Raw 16-bit PCM is measured from its size, at the rate and
+ * channels its content type states (24 kHz mono without them: what Gemini speech returns). Any other answer (MP3,
+ * a container, a body that is not sound) is not measured: its length is guessed from the text.
+ */
+const speechSeconds = (req: SpeechRequest, byteLength: number, contentType: string | null, pcm: { sampleRateHz: number | null; channels: number | null }): number => {
+  const mime = (contentType ?? mimeForFormat(req.responseFormat ?? 'mp3')).split(';')[0]?.trim().toLowerCase() ?? '';
+  const raw = /^audio\/(pcm|l16|raw)$/.test(mime) || (req.responseFormat === 'pcm' && mime === 'application/octet-stream');
+  return raw ? byteLength / ((pcm.sampleRateHz || 24_000) * (pcm.channels || 1) * 2) : guessSpeechSeconds(req.input);
 };
 
 /** Most models OpenRouter accepts in one request's `models` fallback array (live 400 above this, 2026-11-11). */
@@ -594,7 +609,7 @@ export class OpenRouterClient {
       sampleRateHz: pcm.sampleRateHz,
       channels: pcm.channels,
       characters: req.input.length,
-      estimatedCostUsd: this.pricing.estimateSpeech(req.model, req.input.length),
+      estimatedCostUsd: this.pricing.estimateSpeechClip(req.model, req.input.length, speechSeconds(req, bytes.byteLength, contentType, pcm)),
       latencyMs: Date.now() - startedAt,
     };
     this.logger.info('openrouter.tts.response', { requestId, model: req.model, latencyMs: result.latencyMs, bytes: bytes.byteLength, mimeType: result.mimeType, estimatedCostUsd: result.estimatedCostUsd });

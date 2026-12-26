@@ -471,7 +471,8 @@ describe('OpenRouterClient.audio', () => {
     expect(res.mimeType).toBe('audio/pcm');
     expect(res.sampleRateHz).toBe(24000);
     expect(res.generationId).toBe('gen-tts-1');
-    expect(res.estimatedCostUsd).toBeCloseTo(7 * 0.0000005, 10);
+    // The clip is priced with its sound, not its text alone: 4800 bytes are 0.1 s, 2.5 audio tokens, billed as 3.
+    expect(res.estimatedCostUsd).toBeCloseTo(7 * 0.0000005 + 3 * 0.000006, 10);
   });
 
   it('speech: surfaces provider validation errors (e.g. Gemini only supports pcm)', async () => {
