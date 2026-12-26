@@ -19,7 +19,7 @@ extension type _Stage(JSObject _) implements JSObject {
 
 Future<bool>? _loaded;
 Future<bool> _load() async {
-  final script = web.HTMLScriptElement()..src = Uri.base.resolve('moscow-scene.js?v=letters1').toString();
+  final script = web.HTMLScriptElement()..src = Uri.base.resolve('moscow-scene.js?v=missions1').toString();
   final ready = Completer<bool>();
   script.onload = ((web.Event e) => ready.complete(true)).toJS;
   // A failed load is not kept: the next visit asks again. It used to leave
@@ -107,12 +107,15 @@ class _StreetStageState extends State<StreetStage> {
       };
       _schedulePaint();
       setState(() {});
-    } catch (_) {
-      _fallback();
+    } catch (error) {
+      _fallback(error);
     }
   }
 
-  void _fallback() {
+  // The flat street takes over for the rest of the visit. It says why in the
+  // console: a scene that could not draw one district went unnoticed.
+  void _fallback(Object error) {
+    debugPrint('3D street of Moscow unavailable: $error');
     stage?.dispose();
     stage = null;
     if (mounted && !failed) setState(() => failed = true);
@@ -175,8 +178,8 @@ class _StreetStageState extends State<StreetStage> {
         }).toJS,
       );
       sentRevision = world?.sceneRevision;
-    } catch (_) {
-      _fallback();
+    } catch (error) {
+      _fallback(error);
     }
   }
 
