@@ -3,6 +3,7 @@
  * and refreshable at runtime from `GET /api/v1/models` (§12.3: never hard-code prices as truth —
  * the live `usage.cost` field wins whenever the provider reports it).
  */
+import { isCreationVoiceModel as isGeminiSpeechModel } from '@langquest/contracts';
 
 /** Billing unit of the `prompt` price: chat models per token, TTS per character, most STT per audio second. */
 export type PricingUnit = 'token' | 'character' | 'second';
@@ -85,6 +86,26 @@ export const inferPricingUnit = (entry: ModelCatalogEntry): PricingUnit => {
   return 'token';
 };
 
+/**
+ * Audio tokens a speech model bills for each second of the sound it returns; null when it bills its sound another
+ * way or not at all. Gemini speech: 25 a second. The eight clips billed on 2026-12-26 fit it (a 2.91 s clip $0.00067
+ * and a 3.56 s clip $0.00081 at $9 per million tokens; 3.60 s $0.00055 and 4.32 s $0.00066 at $6).
+ * The rate is known by model family and never read off a non-zero `completion` price: most speech models bill
+ * characters only, and Seed Audio's `completion` price is per second of sound, not per token.
+ */
+export const speechTokensPerSecond = (model: string): number | null => (isGeminiSpeechModel(model.replace(/:[a-z]+$/i, '')) ? 25 : null);
+
+/**
+ * The length of a clip guessed from its text, for an answer whose sound cannot be measured: about 13 characters a
+ * second (4 in Chinese, Japanese and Korean), a short pause, never under a second and a half. The same guess as
+ * the Studio's plan and the game's reservation make before a clip exists; it counts more than the clips measured
+ * so far (57 characters: 4.83 s guessed, 2.91 to 4.32 s heard).
+ */
+export const guessSpeechSeconds = (text: string): number => {
+  const cps = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/u.test(text) ? 4 : 13;
+  return Math.max(1.5, [...text].length / cps + 0.45);
+};
+
 /** Mutable in-memory pricing table with refresh support. */
 export class PricingTable {
   private readonly byModel = new Map<string, ModelPricing>();
@@ -136,6 +157,23 @@ export class PricingTable {
     const p = this.get(model);
     if (!p) return null;
     return round(characters * p.promptUsd + outputTokens * p.completionUsd);
+  }
+
+  /**
+   * Estimate for one clip a speech model returned: the characters of its text, plus its sound where the model bills
+   * the sound by token (`speechTokensPerSecond`; whole tokens, rounded up). A model that bills characters only is
+   * priced as by `estimateSpeech`, whatever the clip's length.
+   *
+   * The text of a delivery instruction is not added. Gemini speech bills its input by token, not by character: the
+   * clips billed on 2026-12-26 (57 characters of text and 79 of instruction) leave about $0.00001 for all the input,
+   * less than the $0.0000285 the text alone counts here. So this already counts 2 to 3% more than the bill, and
+   * adding the instruction's characters would count 7 to 10% more.
+   */
+  estimateSpeechClip(model: string, characters: number, seconds: number): number | null {
+    const rate = speechTokensPerSecond(model);
+    // 0.28 s at 25 tokens a second is 7 tokens, not the 8 a rounding error in the product would make of it.
+    const tokens = rate === null || !(seconds > 0) ? 0 : Math.ceil(seconds * rate - 1e-9);
+    return this.estimateSpeech(model, characters, tokens);
   }
 
   /** Estimate for STT by audio seconds (second-priced) or tokens (token-priced). */

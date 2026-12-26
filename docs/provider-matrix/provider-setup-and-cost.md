@@ -166,6 +166,61 @@ Hard ceilings and alerts (operator-side only; never learner quotas):
 - Every priced call lands in `ai_requests` with trace id, model, tokens/seconds and `usage.cost`; jobs write
   `cost_actual_usd` and a `job_cost` telemetry event.
 
+### 3.1 What a voice is recorded to cost (2026-12-26)
+
+A voice answer is sound and carries no `usage.cost`, so its ledger row is priced from the table
+(`packages/ai/src/openrouter/pricing.ts`). Until 2026-12-26 a call's voice counted the characters of its text only.
+Gemini speech bills the sound it returns, 25 audio tokens a second, and that is nearly all of a clip's price: a spoken
+reply was recorded at about a twentieth of its bill, and the per-learner monthly AI budget
+(`apps/api/src/lib/ai-budget.ts`) sums that ledger.
+
+- **Now** (`estimateSpeechClip`, called by `audio.speech` in `packages/ai/src/openrouter/client.ts`): the text's
+  characters, plus the clip's sound in whole audio tokens. The clip is measured from the raw PCM that came back (rate
+  and channels from its content type, 24 kHz mono without them).
+- **Checked against the bill**, not against a paid request: the eight clips of one game line (57 characters) that
+  OpenRouter billed on 2026-12-26 (`reply-speed-2026-12-25.md`, section "Voice (2026-12-26)", which arrives with
+  alexHonore/langQuest#62).
+
+  | One spoken reply of 57 characters | `google/gemini-3.8-flash-tts` | `google/gemini-3.8-flash-lite-tts` |
+  | --- | --- | --- |
+  | Billed | $0.00067–$0.00081 | $0.00055–$0.00066 |
+  | Recorded before | $0.0000285 | $0.0000285 |
+  | Recorded now, for the same clips | $0.00069–$0.00083 | $0.00057–$0.00068 |
+
+- **The delivery instruction is not counted.** Gemini speech bills its input by token, not by character: those bills
+  leave about $0.00001 for all the input (text and the 79 characters of instruction), less than the $0.0000285 the
+  text alone already counts. That is why the record sits 2 to 3% above the bill; with the instruction's characters it
+  would sit 7 to 10% above.
+- **The rate is known by model family** (`speechTokensPerSecond`: Gemini speech), never read off a price that is not
+  zero: Seed Audio's `completion` price is per second of sound. Voices billed by the character (ElevenLabs, MAI,
+  Kokoro, Grok) are recorded as before.
+- **An answer that is not raw sound** (Gemini speech returns PCM only, so this is a safeguard) is priced on a length
+  guessed from its text, the guess the Studio and the game make before a clip exists (`guessSpeechSeconds`). It counts
+  more than the clips heard so far: 4.83 s for the line above, heard at 2.91 to 4.32 s.
+- **Unchanged:** the Studio's lesson audio and Balade à Moscou already counted sound (`clipPrice`, `moscow-budget.ts`).
+  Rows already in the ledger are not rewritten: 51 call voices in December 2026 up to the 26th, $0.03 to $0.04 short
+  in all.
+
+**What it changes for the monthly budget** (soft limit $5: the economy route; cap $10: calls and pronunciation
+reports rest until the 1st). A month of calls, from the hosted ledger's averages on 2026-12-26: one exchange every
+20 s (6 calls); per exchange $0.000044 to hear the learner, $0.000166 for the reply on GPT 6 Luna (29 replies) and
+$0.00011 for the language check ($0.0002, on 20 replies of 36); $0.0040 for the evaluation of a call (21 calls),
+counted here once per 10 exchanges.
+The voice: $0.000028 before, $0.0006 to $0.0008 now.
+
+| Calls a day, 30 days | Spoken replies | Voice before | Voice now | Whole calls before | Whole calls now | Economy route ($5) | Rest ($10) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 10 min | 900 | $0.03 | $0.54–$0.72 | $0.67 | $1.2–$1.4 | no | no |
+| 30 min | 2,700 | $0.08 | $1.6–$2.2 | $2.0 | $3.6–$4.1 | no | no |
+| 1 h | 5,400 | $0.15 | $3.2–$4.3 | $4.0 | $7.1–$8.2 | from day 19–22 (before: no) | no |
+| 2 h | 10,800 | $0.30 | $6.5–$8.6 | $8.1 | $14–$16 | from day 10–11 (before: day 19) | from day 19–22 (before: no) |
+
+- Small samples, one course route: read the table as orders of magnitude. A dialect course's reply costs far more
+  (Claude Sonnet 5.5: about $0.008 a reply over 4 replies), so there the voice changes little.
+- On the economy route a course that already answers on GPT 6 Luna changes nothing a learner can notice.
+- Real use is far below: in December 2026 up to the 26th the highest learner stood at $0.064.
+- **The limits were not changed.** Whether $5 and $10 stay is the owner's decision (`HANDOFF.md` §9).
+
 ## 4. Honest gaps
 
 - No invoice import / reconciliation exists (`reconciliation.invoicedUsd` is always `null`); R2 operation counts are not
