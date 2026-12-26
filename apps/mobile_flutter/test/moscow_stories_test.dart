@@ -157,7 +157,7 @@ void main() {
 
   test('a save keeps its place when a story has no errand', () {
     for (final a in adventures) {
-      expect(a.plan, hasLength(a.steps));
+      expect(a.plan(), hasLength(a.steps));
       expect(a.stage(0), 0);
       expect(a.stage(2), a.steps - 1);
       expect(a.stage(3), a.steps);

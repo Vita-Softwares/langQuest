@@ -79,11 +79,13 @@ export const things = {
     s.box(red, 0, 0.265, 0, 0.138, 0.489, 0.491);
     s.ring(gold, 0, 0.715, 0, 0.164, 0.164, 0.049);
   },
+  // The button of a coat, on its edge: it was a push button on a post.
   button(s) {
-    s.tube(steel, 0, 0.42, 0, 0.07, 0.09, 0.84, 10);
-    s.round(navy, 0, 0.9, 0, 0.44, 0.44, 0.2);
-    s.oval(red, 0, 0.9, 0.1, 0.14, 0.14, 0.08);
-    s.ring(cream, 0, 0.9, 0.1, 0.16, 0.16, 0.022);
+    s.tube(red, 0, 0.35, 0, 0.3, 0.3, 0.08, 22, Math.PI / 2);
+    s.ring(wood, 0, 0.35, 0, 0.29, 0.29, 0.058);
+    for (const x of [-1, 1])
+      for (const y of [-1, 1])
+        s.tube(cream, 0.082 * x, 0.35 + 0.082 * y, 0, 0.042, 0.042, 0.1, 9, Math.PI / 2);
   },
   camera(s) {
     s.round(navy, 0, 0.3, 0, 0.66, 0.42, 0.26);

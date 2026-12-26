@@ -398,7 +398,7 @@ class _MoscowScreenState extends ConsumerState<MoscowScreen> with SingleTickerPr
       ..signs = book.signs
       ..latin = prefs.script.latinLeads
       ..object = errand?.thing?.name ?? ''
-      ..notice = errand?.sign ?? ''
+      ..notice = errand?.thing == null ? errand?.sign ?? '' : ''
       ..treasure = errand?.at
       ..leader = follow ? a!.who : null
       ..destination = follow ? errand!.at : null
@@ -896,7 +896,7 @@ class _MoscowScreenState extends ConsumerState<MoscowScreen> with SingleTickerPr
         to: to,
         height: waiting
             ? 2.5
-            : errand.task == Task.read
+            : errand.task == Task.read && errand.thing == null
             ? 2.15
             : 1.45,
         ready: ready,

@@ -14,7 +14,7 @@ import 'package:langquest_mobile/features/games/moscow/stage.dart';
 import 'package:langquest_mobile/features/mascot/melo_widget.dart';
 
 import 'moscow_expansion_test.dart' show finish;
-import 'moscow_test.dart' show enter, frames, press, send;
+import 'moscow_test.dart' show enter, frames, named, press, send;
 
 /// What a new player is told, and what keeps working while they play: the
 /// welcome, the next-step card, street notices and the keyboard.
@@ -260,6 +260,39 @@ void main() {
     expect(find.byTooltip('Quitter'), findsOneWidget);
     expect(world.awaited, isNull);
     expect(says('Parler à Olga'), findsOneWidget);
+  });
+
+  testWidgets('what an errand reads is a sign on the street, or the object that says it', (t) async {
+    final app = await enter(t);
+    final store = app.read(learnerStoreProvider);
+    await press(t, 'Quitter');
+    // At the market, two missions left at their errand: a price on a stall,
+    // and the notice of a parcel. Everything to read used to be a blue sign.
+    await store.writeHistory(CityBook.key, '{"zone":2,"paused":{"18":1,"22":1},"memo":{"intro":"1"}}');
+    await press(t, 'Balade à Moscou');
+    final world = t.widget<StreetStage>(find.byType(StreetStage).first).world!;
+    for (final (id, object) in [(18, ''), (22, 'letter')]) {
+      final a = adventures[id - 1], errand = a.errand!;
+      await press(t, 'Carnet');
+      await press(t, 'Missions');
+      // The card on the street, behind the list, can carry the same title.
+      await t.ensureVisible(named(a.title).last);
+      await t.tap(named(a.title).last);
+      await frames(t);
+      await press(t, 'Reprendre');
+      expect((world.object, world.notice), (object, object.isEmpty ? errand.sign : ''));
+      world.player.pos = errand.at!;
+      await t.tap(find.byTooltip('Détails de la mission'));
+      await frames(t);
+      await press(t, 'Y aller à pied');
+      await t.tap(find.byKey(const ValueKey('moscow-main')));
+      await frames(t);
+      expect(find.text(errand.sign), findsOneWidget);
+      expect(find.text(errand.done), findsOneWidget);
+      await press(t, 'Compris');
+      expect(CityBook(store).paused[id], 2);
+      expect((world.object, world.notice), ('', ''));
+    }
   });
 
   testWidgets('a locked door is never the main button, and an open one is', (t) async {

@@ -374,11 +374,13 @@ void main() {
     await choose('Carnet');
     await choose('Missions');
     await choose(a.title);
-    // What it is about, and what there is to do, before accepting.
+    // What it is about, and what there is to do, before accepting. The errand
+    // is not spelled out yet: it can be the answer to what Olga will say.
     expect(find.text(a.need), findsOneWidget);
-    for (final step in ['Écouter Olga', a.errand!.label, 'Répondre à Olga']) {
+    for (final step in ['Écouter Olga', a.errand!.task.kind, 'Répondre à Olga']) {
       expect(find.text(step), findsOneWidget);
     }
+    expect(find.text(a.errand!.label), findsNothing);
     // Olga is right here, so she speaks at once. There used to be the same
     // page again, with « Écouter Olga » to press.
     await choose('Accepter');

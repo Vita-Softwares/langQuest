@@ -60,8 +60,9 @@ class Adventure {
   /// Listening and answering, with the errand between them when there is one.
   int get steps => errand == null ? 2 : 3;
 
-  /// What the player is asked to do, in order.
-  List<String> get plan => ['Écouter ${who.label}', if (errand != null) errand!.label, 'Répondre à ${who.label}'];
+  /// What the player is asked to do, in order. Until [who] is [heard], the
+  /// errand is only named by its kind, as it can answer their question.
+  List<String> plan({bool heard = true}) => ['Écouter ${who.label}', if (errand case final e?) heard ? e.label : e.task.kind, 'Répondre à ${who.label}'];
 
   /// Where a saved [step] (0: listen, 1: errand, 2: answer, 3: done) stands in [plan].
   int stage(int step) => errand == null && step > 0 ? math.max(1, step - 1) : step;
@@ -73,27 +74,33 @@ class Adventure {
   Neighbor? partner(int step) => step == 1 && errand != null ? errand!.who : who;
 }
 
+/// What the player does on the street. Its [kind] is what the mission page
+/// says before the resident has spoken: « Trouver un poisson » would answer
+/// « Que veut le renard ? ».
 enum Task {
   /// Pick up an object.
-  take,
+  take('Aller chercher un objet'),
 
-  /// Read a sign painted in Russian.
-  read,
+  /// Read a sign painted in Russian, or what an object says, such as a notebook.
+  read('Lire quelques mots en russe'),
 
   /// Do something on the spot.
-  act,
+  act('Donner un coup de main'),
 
   /// Ask another resident of the district.
-  ask,
+  ask('Parler à quelqu’un d’autre'),
 
   /// Walk behind the resident.
-  follow,
+  follow('Suivre le guide');
+
+  const Task(this.kind);
+  final String kind;
 }
 
 /// What a mission sends the player to do between two conversations.
 class Errand {
   const Errand.take(this.label, Thing this.thing, Offset this.at, this.done) : task = Task.take, sign = '', who = null, line = null;
-  const Errand.read(this.label, this.sign, Offset this.at, this.done) : task = Task.read, thing = null, who = null, line = null;
+  const Errand.read(this.label, this.sign, Offset this.at, this.done, [this.thing]) : task = Task.read, who = null, line = null;
   const Errand.act(this.label, Offset this.at, this.done, [this.thing]) : task = Task.act, sign = '', who = null, line = null;
   const Errand.ask(this.label, Neighbor this.who, Line this.line, this.done) : task = Task.ask, sign = '', thing = null, at = null;
   const Errand.follow(this.label, Offset this.at, this.done) : task = Task.follow, sign = '', thing = null, who = null, line = null;
@@ -102,7 +109,7 @@ class Errand {
   /// The button, and what [done] tells the player once it is pressed.
   final String label, done;
 
-  /// What the street sign says, in Russian.
+  /// What the street sign says in Russian, or the [thing] when there is one.
   final String sign;
 
   /// What stands on the spot.

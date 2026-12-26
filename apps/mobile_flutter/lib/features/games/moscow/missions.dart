@@ -187,9 +187,9 @@ extension _Adventures on _Journal {
 
   /// The steps of [a], with what is already done. [step] below zero: none.
   Widget _plan(Adventure a, int step) {
-    final at = step < 0 ? -1 : a.stage(step);
+    final at = step < 0 ? -1 : a.stage(step), heard = at > 0;
     return box([
-      for (final (i, text) in a.plan.indexed)
+      for (final (i, text) in a.plan(heard: heard).indexed)
         _step(
           i + 1,
           text,
@@ -199,7 +199,9 @@ extension _Adventures on _Journal {
               ? Icons.hearing
               : i == a.steps - 1
               ? Icons.forum_outlined
-              : errandIcon(a.errand!),
+              : heard
+              ? errandIcon(a.errand!)
+              : Icons.directions_walk,
           kept: [
             if (i < at && i == 0) ...[...written(a.cue.ru, size: 15.5), desc(a.cue.fr)],
             if (i < at && i == 1 && a.errand != null) desc(a.errand!.done),
@@ -213,7 +215,7 @@ extension _Adventures on _Journal {
   Widget _goOn(Adventure a) {
     final step = b.step, who = a.partner(step);
     final here = world.zone == a.zone && !world.inside;
-    final label = a.plan[math.min(a.stage(step), a.steps - 1)];
+    final label = a.plan()[math.min(a.stage(step), a.steps - 1)];
     if (step == 3) return action('Terminer la mission', () => complete(), icon: Icons.check);
     if (!here) return action('Aller à ${zones[a.zone]}', () => go(a.zone), icon: Icons.tram_rounded);
     if (who == null) return action('Y aller à pied', back, icon: Icons.directions_walk);
