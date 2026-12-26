@@ -139,8 +139,9 @@ above: 24 requests, $0.012684. One try of each, so these are single figures, not
   female voice of calls and of 25 of the game's 45 residents), `Puck` (the game's suggested answer) and `Charon`
   (the male voice of other courses' calls), after `Orus` above and `Kore` in October and November. That is every
   voice of the Russian course and of the game. One voice of other courses is still untried: `Sulafat`. All six
-  clips came as `audio/pcm;rate=24000;channels=1` and pass the checks each server makes before it takes a clip
-  (the game's `finishPCM`, the call server's `no_sound`).
+  clips came as `audio/pcm;rate=24000;channels=1`. Each recorded clip was then given to the product's own code,
+  with nothing sent (the game's `privateClip` and `generate`, the call server's client and synthesizer): both
+  built the very request that had been sent, and took the clip, the lighter model's without asking a second model.
 - **The gain holds for a longer line.** The lighter model's clip was whole 1.7 s sooner for the short line and 1.8 s
   sooner for the long one. Both models take longer for a longer line: the current one sent nothing for 4.0 s, the
   lighter one sent sound from 0.6 s on, about six times faster than it plays. The game cuts a reply at 300
@@ -160,8 +161,8 @@ above: 24 requests, $0.012684. One try of each, so these are single figures, not
 ## The lighter voice for live replies (built 2026-12-26, not deployed)
 
 Built at the owner's request after the first two voice rounds. The switch itself is checked by unit tests only, and
-neither Worker was deployed. The voices it uses were then tried on the lighter model with the product's own
-requests (third round above).
+neither Worker was deployed. Five of the six voices it can ask were then tried on the lighter model with the
+product's own requests (third round above).
 
 - **What moves.** A line a learner is waiting on and that is never stored. In a call: a reply or an opening line
   that no script holds, and a character's own line asked again through `POST /v1/speech/synthesize`. In Balade à
