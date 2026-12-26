@@ -174,12 +174,15 @@ Gemini speech bills the sound it returns, 25 audio tokens a second, and that is 
 reply was recorded at about a twentieth of its bill, and the per-learner monthly AI budget
 (`apps/api/src/lib/ai-budget.ts`) sums that ledger.
 
+- **Deployed** 2026-12-26 at 21:12 UTC, on the owner's word: `langquest-api` version
+  `9d17979e-acce-4054-a770-e2b15af6c041`, from `master` `be2fdad7` (the version before it and the rollback command are
+  in `HANDOFF.md`, row "Conversation speed"). On the deployed API only free checks were run. No call was made between
+  the deploy and this note: a ledger row of a real call's voice at the new figure is still to be seen.
 - **Now** (`estimateSpeechClip`, called by `audio.speech` in `packages/ai/src/openrouter/client.ts`): the text's
   characters, plus the clip's sound in whole audio tokens. The clip is measured from the raw PCM that came back (rate
   and channels from its content type, 24 kHz mono without them).
 - **Checked against the bill**, not against a paid request: the eight clips of one game line (57 characters) that
-  OpenRouter billed on 2026-12-26 (`reply-speed-2026-12-25.md`, section "Voice (2026-12-26)", which arrives with
-  alexHonore/langQuest#62).
+  OpenRouter billed on 2026-12-26 (`reply-speed-2026-12-25.md`, section "Voice (2026-12-26)").
 
   | One spoken reply of 57 characters | `google/gemini-3.8-flash-tts` | `google/gemini-3.8-flash-lite-tts` |
   | --- | --- | --- |
@@ -187,8 +190,8 @@ reply was recorded at about a twentieth of its bill, and the per-learner monthly
   | Recorded before | $0.0000285 | $0.0000285 |
   | Recorded now, for the same clips | $0.00069–$0.00083 | $0.00057–$0.00068 |
 
-- **Other lines and voices, a third round the same day** (six clips, one try each; same file, "Third round", also
-  with alexHonore/langQuest#62): lines of 40 to 171 characters, clips of 2.76 to 11.80 s, billed $0.00043 to $0.00259.
+- **Other lines and voices, a third round the same day** (six clips, one try each; same file, "Third round"): lines
+  of 40 to 171 characters, clips of 2.76 to 11.80 s, billed $0.00043 to $0.00259.
   Recorded for the same clips: 0.4 to 3.7% above the figure billed. The reply of four sentences (171 characters):
   $0.00186 recorded for $0.00180 billed on the lighter voice, $0.00265 for $0.00259 on the current one.
 - **The delivery instruction is not counted.** Gemini speech bills its input by token, not by character: those bills
@@ -202,7 +205,7 @@ reply was recorded at about a twentieth of its bill, and the per-learner monthly
   guessed from its text, the guess the Studio and the game make before a clip exists (`guessSpeechSeconds`). It counts
   more than the clips heard so far: 4.83 s for the line above, heard at 2.91 to 4.32 s.
 - **Unchanged:** the Studio's lesson audio and Balade à Moscou already counted sound (`clipPrice`, `moscow-budget.ts`).
-  Rows already in the ledger are not rewritten: 51 call voices in December 2026 up to the 26th, $0.03 to $0.04 short
+  Rows already in the ledger are not rewritten: 51 call voices in December 2026 up to the deploy, $0.03 to $0.04 short
   in all.
 
 **What it changes for the monthly budget** (soft limit $5: the economy route; cap $10: calls and pronunciation
@@ -224,7 +227,8 @@ The voice: $0.000028 before, $0.0006 to $0.0008 now.
 - On the economy route a course that already answers on GPT 6 Luna changes nothing a learner can notice.
 - Real use is far below: in December 2026 up to the 26th the highest learner stood at $0.064.
 - **The limits stay at $5 and $10**: the owner's decision of 2026-12-26, taken with the table above. Nothing was
-  changed in `AI_LEARNER_SOFT_USD`, `AI_LEARNER_CAP_USD` or their defaults in `apps/api/src/lib/ai-budget.ts`.
+  changed in `AI_LEARNER_SOFT_USD`, `AI_LEARNER_CAP_USD` or their defaults in `apps/api/src/lib/ai-budget.ts`. Neither
+  variable is set on the deployed Worker (read 2026-12-26), so the defaults are what is in force.
 
 ## 4. Honest gaps
 
