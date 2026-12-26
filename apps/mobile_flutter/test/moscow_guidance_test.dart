@@ -72,6 +72,10 @@ void main() {
     await press(t, 'Missions');
     await press(t, 'La balle de Ryzhik');
     await press(t, 'Accepter');
+    // Olga speaks. Walking away leaves the mission open.
+    await press(t, 'Repartir');
+    await t.tap(find.byTooltip('Détails de la mission'));
+    await frames(t);
     await press(t, 'Mettre en pause');
     final notice = find.byKey(const ValueKey('moscow-notice'));
     expect(notice, findsOneWidget);
@@ -164,31 +168,42 @@ void main() {
     await press(t, 'Missions');
     await press(t, a.title);
     await press(t, 'Accepter');
-    // The card stays in view above the sheet and follows it. It used to go
-    // on showing what was there before the mission was accepted.
+    // Leaving her there keeps the mission, and the street says what is next.
+    await press(t, 'Repartir');
     final card = find.byKey(const ValueKey('moscow-next-step'));
     Finder shows(String words) => find.descendant(of: card, matching: find.textContaining(words));
-    expect(find.text('Étape 1 sur 3'), findsOneWidget);
+    expect(shows('1/3'), findsOneWidget);
     expect(shows('Écouter Olga'), findsOneWidget);
     expect(shows(a.title), findsOneWidget);
-    await t.tap(find.byTooltip('Fermer'));
-    await frames(t);
     // One person, one button: the mission, not small talk.
     expect(world.awaited, Neighbor.olga);
     expect(says('Écouter Olga'), findsOneWidget);
     expect(find.text('Parler à Olga'), findsNothing);
     await t.tap(main);
     await frames(t);
-    expect(find.text('Que faire ?'), findsOneWidget);
-    await press(t, a.correct);
+    expect(find.text(a.ask), findsOneWidget);
+    // The top bar leads to no other story in the middle of this one.
+    expect(find.byTooltip('Activités'), findsNothing);
+    await press(t, a.right);
+    await press(t, 'J’y vais');
 
     // The errand. Nobody is waited on, and the ball has a button of its own.
     expect(world.awaited, isNull);
-    world.player.pos = a.target;
+    // Beside Olga, what she said can be heard again. The button offered
+    // small talk that led nowhere.
+    expect(says('Réécouter Olga'), findsOneWidget);
+    expect(find.text('Parler à Olga'), findsNothing);
+    await t.tap(main);
+    await frames(t);
+    expect(find.text(a.cue.ru), findsOneWidget);
+    expect(find.text(a.errand!.label), findsOneWidget);
+    await press(t, 'J’y vais');
+    expect(shows('2/3'), findsOneWidget);
+    world.player.pos = a.errand!.at!;
     await t.tap(find.byTooltip('Détails de la mission'));
     await frames(t);
-    await press(t, 'Retour au quartier');
-    expect(says(a.action), findsOneWidget);
+    await press(t, 'Y aller à pied');
+    expect(says(a.errand!.label), findsOneWidget);
     // Enter presses the main button, whatever it says.
     await t.sendKeyDownEvent(LogicalKeyboardKey.enter);
     await t.sendKeyUpEvent(LogicalKeyboardKey.enter);
@@ -205,14 +220,25 @@ void main() {
     expect(says('Répondre à Olga'), findsOneWidget);
     await t.tap(main);
     await frames(t);
-    await press(t, 'Olga');
     expect(find.text('Mot 1 sur 3'), findsOneWidget);
-    await press(t, 'Parler');
-    for (final word in a.ru.split(' ')) {
-      await send(t, word);
-    }
+    final words = a.say.ru.split(' ');
+    await t.tap(find.widgetWithText(FilledButton, words.first).last);
     await frames(t);
-    // Saying the phrase was the last thing asked: no extra « Terminer ».
+    // Said aloud, the answer goes on from the words already put in place,
+    // and back. Olga's question stays above it.
+    await press(t, 'Parler');
+    expect(find.text('Dites un mot · 2/3'), findsOneWidget);
+    expect(find.text(a.back!.ru), findsOneWidget);
+    await send(t, words[1]);
+    expect(find.text('Dites un mot · 3/3'), findsOneWidget);
+    await press(t, 'Mots');
+    expect(find.text('Mot 3 sur 3'), findsOneWidget);
+    await press(t, 'Parler');
+    await send(t, words.last);
+    await frames(t);
+    // Olga answers, then the mission closes: no extra « Terminer ».
+    expect(find.text(a.reaction.ru), findsOneWidget);
+    await press(t, 'Continuer');
     expect(find.text('Mission terminée'), findsOneWidget);
     expect(find.text('+${a.reward} ₽'), findsOneWidget);
     expect(CityBook(app.read(learnerStoreProvider)).done, {10});

@@ -165,6 +165,7 @@ class _StreetStageState extends State<StreetStage> {
             'trick': world.trick,
             'elapsed': world.time - world.trickStart,
             'item': world.object,
+            'text': world.notice,
             if (world.treasure case final p?) 'goal': [p.dx, p.dy],
             'near': near == null ? null : world.residentsHere.indexOf(near),
             'partner': world.focus == null ? null : world.residentsHere.indexOf(world.focus!),

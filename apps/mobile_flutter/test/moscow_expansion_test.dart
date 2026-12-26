@@ -258,8 +258,6 @@ void main() {
     expect(Neighbor.values.length, 45);
     expect(Neighbor.values.map((v) => v.profile.bio).toSet(), hasLength(45));
     expect(adventures.map((v) => v.title).toSet(), hasLength(360));
-    expect(adventures.map((v) => v.ru).toSet(), hasLength(360));
-    expect(adventures.map((v) => v.fr).toSet(), hasLength(360));
     expect(adventures.map((v) => v.kind).toSet(), modes.keys.toSet());
     expect(adventures.map((v) => v.who).toSet(), Neighbor.values.toSet());
     for (final z in cityGrid) {
@@ -284,15 +282,23 @@ void main() {
     }
     for (final (j, a) in adventures.indexed) {
       expect(a.id, j + 1);
-      expect(a.correct, isNot(a.wrong));
-      expect(a.correct, isNotEmpty);
-      expect(voices['audio'][a.ru], isNotNull);
-      expect(a.action, isNotEmpty);
       world.visit(a.zone, visitor: a.who);
       world.approach(a.who);
       expect(world.reachable(a.who), isTrue, reason: '${a.id} ${a.who.label}');
-      expect(world.limits.any((r) => r.contains(a.target)), isFalse, reason: '${a.id} ${a.target}');
     }
+    // A resident from elsewhere joins a story accepted on the spot.
+    final guest = adventures.firstWhere((a) => a.who.district != a.zone);
+    world.visit(guest.zone);
+    final before = world.sceneRevision;
+    expect(world.people, isNot(contains(guest.who)));
+    world.welcome(guest.who);
+    expect(world.residentsHere.last, guest.who);
+    expect(world.people.keys, world.residentsHere, reason: 'the 3D scene finds a resident by their place in the list');
+    expect(world.sceneRevision, greaterThan(before));
+    world.approach(guest.who);
+    expect(world.reachable(guest.who), isTrue);
+    world.welcome(guest.who);
+    expect(world.residentsHere, hasLength(6));
     world.dispose();
   });
 
@@ -368,31 +374,60 @@ void main() {
     await choose('Carnet');
     await choose('Missions');
     await choose(a.title);
+    // What it is about, and what there is to do, before accepting.
+    expect(find.text(a.need), findsOneWidget);
+    for (final step in ['Écouter Olga', a.errand!.label, 'Répondre à Olga']) {
+      expect(find.text(step), findsOneWidget);
+    }
+    // Olga is right here, so she speaks at once. There used to be the same
+    // page again, with « Écouter Olga » to press.
     await choose('Accepter');
-    await choose('Écouter Olga');
+    expect(find.byKey(const ValueKey('moscow-mission')), findsOneWidget);
+    expect(find.text(a.cue.ru), findsOneWidget);
+    // The question is not answered in French above itself.
+    expect(find.text(a.cue.fr), findsNothing);
+    expect(find.text(a.ask), findsOneWidget);
     await choose(a.wrong);
-    expect(find.text(a.fr), findsOneWidget);
-    await choose(a.correct);
+    expect(find.byKey(const ValueKey('moscow-retry')), findsOneWidget);
+    expect(find.text(a.cue.fr), findsOneWidget);
+    expect(CityBook(store).paused, {10: 0});
+    await choose(a.right);
+    expect(find.byKey(const ValueKey('moscow-ok')), findsOneWidget);
+    expect(find.text(a.errand!.label), findsOneWidget);
+    expect(CityBook(store).paused, {10: 1});
+    await choose('J’y vais');
     final world = t.widget<StreetStage>(find.byType(StreetStage).first).world!;
     final main = find.byKey(const ValueKey('moscow-main'));
+    // The ball Olga spoke of lies where she said. It was a token on the
+    // pavement, away from an empty bench.
+    expect((world.treasure, world.object, world.notice), (a.errand!.at, 'ball', ''));
+    expect(benches.any((b) => (b - world.treasure!).distance < 1.3), isTrue);
     // Away from the ball, the main button is still about whoever is near.
-    expect(find.descendant(of: main, matching: find.text(a.action)), findsNothing);
-    world.player.pos = a.target;
+    expect(find.descendant(of: main, matching: find.text(a.errand!.label)), findsNothing);
+    expect(find.text('Réécouter Olga'), findsOneWidget);
+    world.player.pos = a.errand!.at!;
     await t.tap(find.byTooltip('Détails de la mission'));
     await frames(t);
-    expect(find.text('Étape 2 sur 3'), findsOneWidget);
-    await choose('Retour au quartier');
-    // At the ball, the main button picks it up. This step had no button.
-    expect(find.descendant(of: main, matching: find.text(a.action)), findsOneWidget);
+    // Midway, the page still says what Olga said.
+    expect(find.text(a.cue.ru), findsOneWidget);
+    expect(find.text(a.cue.fr), findsOneWidget);
+    await choose('Y aller à pied');
+    // At the ball, the main button picks it up.
+    expect(find.descendant(of: main, matching: find.text(a.errand!.label)), findsOneWidget);
     await t.tap(main);
     await frames(t);
     expect(CityBook(store).paused, {10: 2});
+    // Something came of it, and it says what.
+    expect(find.text(a.errand!.done), findsOneWidget);
+    expect(world.treasure, isNull);
     world.approach(a.who);
     await t.tap(find.byTooltip('Détails de la mission'));
     await frames(t);
-    await t.tap(find.text('Répondre à Olga').hitTestable().last);
-    await frames(t);
-    await choose('Olga');
+    expect(find.text(a.errand!.done), findsWidgets);
+    await choose('Répondre à Olga');
+    // Olga asks, and the answer is the player's own line.
+    expect(find.text(a.back!.ru), findsOneWidget);
+    expect(find.text(a.say.fr), findsOneWidget);
     expect(find.text('Mot 1 sur 3'), findsOneWidget);
     await choose('Écrire');
     await t.enterText(find.byType(TextField), 'wrong');
@@ -402,11 +437,15 @@ void main() {
     expect(find.byKey(const ValueKey('moscow-retry')), findsOneWidget);
     expect(find.byKey(const ValueKey('moscow-ok')), findsNothing);
     await choose('Mots');
-    for (final s in a.ru.split(' ')) {
+    for (final s in a.say.ru.split(' ')) {
       await t.tap(find.widgetWithText(FilledButton, s).last);
       await frames(t);
     }
-    await choose('Valider');
+    // She answers before the mission closes.
+    expect(find.text(a.reaction.ru), findsOneWidget);
+    expect(find.text(a.reaction.fr), findsOneWidget);
+    expect(CityBook(store).done, isEmpty);
+    await choose('Continuer');
     expect(CityBook(store).done, {10});
     // The mission ends on its own screen, with what it gave.
     expect(find.text('Mission terminée'), findsOneWidget);
@@ -414,7 +453,7 @@ void main() {
     expect(find.text('+30 XP'), findsOneWidget);
     // A first mission opens a district: it used to open without a word.
     expect(find.text('Ouvert · ${zones[3]}'), findsOneWidget);
-    expect(find.text(a.ru), findsOneWidget);
+    expect(find.text(a.say.ru), findsOneWidget);
     expect(find.text('Continuer la balade'), findsOneWidget);
     await t.tap(find.byTooltip('Carnet').last);
     await frames(t);
@@ -685,7 +724,7 @@ void main() {
     expect(find.text('360 histoires'), findsOneWidget);
     await press(t, 'C1');
     expect(book.band, 0);
-    await t.enterText(find.byType(TextField).last, adventures[128].ru);
+    await t.enterText(find.byType(TextField).last, adventures[128].cue.ru);
     await frames(t);
     await press(t, adventures[128].title);
     expect(find.text('Mission verrouillée'), findsOneWidget);

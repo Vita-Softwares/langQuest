@@ -39,10 +39,10 @@ void main() {
   test('every mission sentence with a number accepts it in figures', () {
     var withNumbers = 0;
     for (final a in adventures) {
-      final words = spokenWords(a.ru), digits = figures(words);
+      final words = spokenWords(a.say.ru), digits = figures(words);
       if (digits == words) continue;
       withNumbers++;
-      expect(hears(a.ru, digits), isTrue, reason: '${a.id} ${a.ru} / $digits');
+      expect(hears(a.say.ru, digits), isTrue, reason: '${a.id} ${a.say.ru} / $digits');
     }
     expect(withNumbers, greaterThan(25));
   });

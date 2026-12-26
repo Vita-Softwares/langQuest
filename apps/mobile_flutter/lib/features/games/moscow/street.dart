@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'characters.dart';
+import 'errands.dart';
 import 'furnishings.dart';
 import 'neighborhood.dart';
 import 'preferences.dart';
@@ -177,15 +178,7 @@ class _Frame extends Projection {
         }
       }
     }
-    if (world.treasure case final t?) {
-      item(t, .57, () {
-        _shadow(t, .45);
-        flush();
-        final k = camera.focal / camera.depth(t);
-        blob(camera.point(t, .49), k * .59, k * .59, gold);
-        blob(camera.point(t, .49), k * .38, k * .38, world.object == 'ballon rouge' ? 0xe42d51 : 0x5c41cc);
-      });
-    }
+    if (world.treasure case final t?) item(t, .57, () => _errand(t));
     final nearest = world.focus == null ? world.nearest : null;
     for (final e in world.people.entries) {
       if (e.key == Neighbor.valentina && world.zone == 1 && !world.inside) continue;
@@ -219,6 +212,45 @@ class _Frame extends Projection {
       }
     }
     canvas.restore();
+  }
+
+  // The object an errand is about, or the sign it sends to read.
+  void _errand(Offset t) {
+    _shadow(t, .45);
+    flush();
+    final k = camera.focal / camera.depth(t);
+    if (world.notice.isNotEmpty) {
+      canvas.drawLine(
+        camera.point(t, 0),
+        camera.point(t, 1.7),
+        brush
+          ..color = const Color(0xff8d9bab)
+          ..strokeWidth = k * .09
+          ..strokeCap = StrokeCap.round,
+      );
+      final across = Offset(camera.cos, -camera.sin) * .95;
+      sign(canvas, camera, t - across, t + across, 1.95, .5, world.sign(world.notice), 0x1f4fa3);
+      return;
+    }
+    final at = camera.point(t, .56);
+    blob(at, k * .47, k * .47, gold);
+    blob(at, k * .4, k * .4, 0xffffff);
+    final thing = Thing.values.asNameMap()[world.object];
+    if (thing == null) {
+      blob(at, k * .2, k * .2, 0x5c41cc);
+      return;
+    }
+    final icon = thingIcon(thing);
+    final glyph = TextPainter(
+      text: TextSpan(
+        text: String.fromCharCode(icon.codePoint),
+        style: TextStyle(fontFamily: icon.fontFamily, package: icon.fontPackage, fontSize: k * .5, color: const Color(0xff5c41cc)),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    glyph
+      ..paint(canvas, at - glyph.size.center(Offset.zero))
+      ..dispose();
   }
 
   void _sky() {

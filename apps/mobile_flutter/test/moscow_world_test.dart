@@ -91,8 +91,11 @@ void main() {
           expect(w.reachable(n), isTrue, reason: '${n.label} in $where');
         }
         for (final a in adventures.where((a) => a.zone == z)) {
-          expect(w.canStand(a.target), isTrue, reason: 'mission ${a.id} sends the player into something in $where: ${a.target}');
-          expect(near(reached, a.target, 1.5), isTrue, reason: 'mission ${a.id} in $where');
+          final at = a.errand?.at;
+          if (at == null) continue;
+          expect(w.canStand(at), isTrue, reason: 'mission ${a.id} sends the player into something in $where: $at');
+          expect(near(reached, at, .6), isTrue, reason: 'mission ${a.id} in $where');
+          expect(w.people.values.every((r) => (r.pos - at).distance > .9), isTrue, reason: 'mission ${a.id} puts its errand on a resident in $where');
         }
       }
       w.dispose();

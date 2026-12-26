@@ -8,6 +8,83 @@ import 'city_controls.dart';
 import 'dialogue.dart';
 import 'neighborhood.dart';
 
+/// A face-to-face with a resident. The screen puts it on hold while a sheet
+/// is open over it.
+abstract interface class CloseUp {
+  /// Stops the voice before a sheet opens. False while it cannot be left.
+  bool openSettings();
+
+  /// Says the current line once the sheet has closed, if it changed what is
+  /// said ([changed]) or covered a line nobody has heard yet.
+  void resumePrompt({bool changed});
+}
+
+/// What the learner answers with: under the resident on a phone, beside them
+/// on a wide screen.
+class CloseUpPanel extends StatelessWidget {
+  const CloseUpPanel(this.box, {super.key, required this.keyboard, required this.children, this.share = .41});
+  final BoxConstraints box;
+  final bool keyboard;
+  final List<Widget> children;
+
+  /// How much of a tall screen it may take.
+  final double share;
+
+  static bool wide(BoxConstraints box) => box.maxWidth > box.maxHeight * 1.12;
+  static double width(BoxConstraints box) => math.min(430.0, wide(box) ? math.max(310.0, box.maxWidth * .46) : box.maxWidth - 28);
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = MediaQuery.paddingOf(context);
+    final h = box.maxHeight, across = wide(box), size = width(box);
+    final bottom = math.max(pad.bottom, keyboard ? 7.0 : 16.0);
+    // With the keyboard up the street is hidden anyway: give the room to
+    // the word being typed. It was squeezed to a strip above the field.
+    final maxHeight = math.max(
+      80.0,
+      h *
+              (keyboard
+                  ? .66
+                  : across
+                  ? math.max(.49, share)
+                  : share) -
+          bottom,
+    );
+    return Positioned(
+      left: across ? math.max(pad.left, 15) : (box.maxWidth - size) / 2,
+      bottom: bottom,
+      width: size,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: math.max(122, maxHeight)),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      ),
+    );
+  }
+}
+
+/// A help button under the panel of a close-up.
+class CloseUpTool extends StatelessWidget {
+  const CloseUpTool(this.icon, this.label, this.press, {super.key, this.narrow = false});
+  final IconData icon;
+  final String label;
+  final VoidCallback? press;
+  final bool narrow;
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    style: TextButton.styleFrom(
+      elevation: 2,
+      backgroundColor: Colors.white,
+      foregroundColor: const Color(0xff42349a),
+      textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+      minimumSize: const Size(0, 42),
+      padding: EdgeInsets.symmetric(horizontal: narrow ? 8 : 13),
+    ),
+    onPressed: press,
+    icon: Icon(icon, size: 17),
+    label: Text(label),
+  );
+}
+
 /// The speech pointer uses the same projection as the two 3D renderers.
 /// Only the pointer and position change during the camera move.
 class SpeechBubble extends StatelessWidget {

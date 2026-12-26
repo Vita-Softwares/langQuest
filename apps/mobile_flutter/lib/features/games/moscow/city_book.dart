@@ -299,10 +299,8 @@ class CityBook {
   };
   String? missionLock(Adventure a) {
     if (done.contains(a.id) || paused.containsKey(a.id) || active == a) return null;
-    if (a.arc >= 0 && a.episode > 1) {
-      final prev = adventures.firstWhere((m) => m.arc == a.arc && m.episode == a.episode - 1);
-      if (!done.contains(prev.id)) return 'Terminez « ${prev.title} » (ép. ${prev.episode}).';
-    }
+    final prev = a.previous;
+    if (prev != null && !done.contains(prev.id)) return 'Terminez « ${prev.title} » (ép. ${prev.episode}).';
     if (a.band > band) return 'Niveau ${bands[a.band]} requis · $progress';
     return placeLock(a.zone);
   }
@@ -374,16 +372,27 @@ class CityBook {
     if (missionLock(a) != null || replaying != done.contains(a.id)) return;
     pause();
     active = a;
-    step = paused.remove(a.id) ?? 0;
+    step = _next(a, paused.remove(a.id) ?? 0);
     replay = replaying;
     assisted = memo['help${a.id}'] == '1';
     save();
   }
 
+  /// A story with no errand goes from listening straight to answering. A
+  /// save made when every story had one can still be waiting at that step.
+  int _next(Adventure a, int step) => step == 1 && a.errand == null ? 2 : step;
+
   void advance() {
     if (active == null || step >= 3) return;
-    step++;
+    step = _next(active!, step + 1);
     if (assisted && !replay) memo['help${active!.id}'] = '1';
+    save();
+  }
+
+  /// Keeps the line the player gave a character of the running story.
+  void quote(String line) {
+    if (active == null || replay) return;
+    memo['foxLine'] = line;
     save();
   }
 
@@ -430,8 +439,21 @@ class CityBook {
     _progress();
     if (ending != null) memo['ending'] = ending;
     if (a.arc >= 0) memo['arc${a.arc}'] = a.title;
-    if (a.id == 146) memo['credit'] ??= 'Recette familiale • Rita et ses cousins';
-    if (a.id == 280 || a.id == 266) decor++;
+    // What a story leaves in the city.
+    switch (a.id) {
+      case 88:
+        memo['cake'] = '🎂 16 parts · 17 h';
+      case 146:
+        memo['credit'] = 'Семейный рецепт · Илья, Антон и Рита';
+      case 193:
+        memo['sky'] ??= animal.isEmpty ? 'fox' : animal;
+      case 233:
+        _tune('410,190,190,330,450', 'Le chœur de minuit');
+      case 353:
+        _tune('220,440,220,330,220,440', 'La rivière en concert');
+      case 266 || 280:
+        decor++;
+    }
     // The object this story gives. Bought before? Its price comes back.
     if (missionGifts[a.id] case final item?) {
       if (!collection.add(item)) balance += prices[item];
@@ -441,6 +463,14 @@ class CityBook {
     learn(a, independent: !helped);
     earn(a.who, a.reward, points: 30 + 10 * a.band);
     return a.reward;
+  }
+
+  /// Only for a player with no tune of their own: this used to replace the
+  /// one composed with Misha or Grisha.
+  void _tune(String notes, String band) {
+    if (memo['jingle'] != null) return;
+    memo['jingle'] = notes;
+    memo['band'] = band;
   }
 
   bool buy(int cost) {

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,6 +26,7 @@ import 'microphone.dart';
 import 'guest.dart';
 import 'bubble.dart';
 import 'neighborhood.dart';
+import 'phrase_builder.dart';
 import 'preferences.dart';
 
 // A grant for local playback must never authorize an upload. Version the
@@ -56,10 +56,12 @@ class StreetConversation extends ConsumerStatefulWidget {
     this.familiar = false,
     this.usual,
     this.practice,
+    this.cue,
     this.done = 0,
     this.keyboard = false,
     this.onTurn,
     this.onLeave,
+    this.onWords,
   });
   final Neighbor person;
   final Course course;
@@ -70,7 +72,10 @@ class StreetConversation extends ConsumerStatefulWidget {
   final bool familiar;
   final String? usual;
   final Phrase? practice;
-  // Words of [practice] already produced in the Carnet before speaking.
+  // What the resident says when [practice] is the learner's own answer to
+  // it. Without one, they say the sentence to repeat.
+  final Phrase? cue;
+  // Words of [practice] already given in writing before speaking.
   final int done;
   // The on-screen keyboard is up. The screen says so: its Scaffold hides the
   // inset from everything below it, so this was always read as false here.
@@ -78,14 +83,17 @@ class StreetConversation extends ConsumerStatefulWidget {
   final void Function(String? drink, bool assisted)? onTurn;
   // Ends the encounter and returns to the walk.
   final VoidCallback? onLeave;
+  // Goes back to writing the answer of a mission, from the words said.
+  final ValueChanged<int>? onWords;
   @override
   ConsumerState<StreetConversation> createState() => StreetConversationState();
 }
 
-class StreetConversationState extends ConsumerState<StreetConversation> {
+class StreetConversationState extends ConsumerState<StreetConversation> implements CloseUp {
   late StreetDialogue dialogue = _newDialogue();
   StreetDialogue _newDialogue() =>
-      StreetDialogue(widget.person, widget.course, level: level, familiar: widget.familiar, usual: widget.usual, practice: widget.practice)..resume(widget.done);
+      StreetDialogue(widget.person, widget.course, level: level, familiar: widget.familiar, usual: widget.usual, practice: widget.practice, cue: widget.cue)
+        ..resume(widget.done);
   late final SpeechService speech;
   ClipPlayer? get player => widget.player;
   bool get autoVoice => widget.prefs.autoVoice ?? ref.read(appStateProvider).learner.readAloud;
@@ -157,12 +165,12 @@ class StreetConversationState extends ConsumerState<StreetConversation> {
   // A line cut short or never started because a sheet was in front.
   bool unheard = false;
 
-  /// Speaks the current line after a sheet has closed, if it changed what
-  /// is said ([changed]) or covered a line the learner has not heard yet.
+  @override
   void resumePrompt({bool changed = true}) {
     if (!locked && !finished && (changed || unheard)) _autoplay();
   }
 
+  @override
   bool openSettings() {
     if (locked) return false;
     final cut = talking || waitingForVoice;
@@ -207,7 +215,14 @@ class StreetConversationState extends ConsumerState<StreetConversation> {
     // Behind a sheet, keep the line for when the sheet closes. It used to be
     // dropped, and the reply stayed silent until « Réécouter ».
     unheard = ModalRoute.isCurrentOf(context) == false;
-    if (!unheard) unawaited(_say(prompt, npc: true, automatic: true));
+    if (unheard) return;
+    // In a mission the resident has already spoken. What helps next is the
+    // learner's own sentence, for whoever is still learning to say it.
+    if (widget.cue != null && (level <= 2 || !dialogue.retry)) {
+      if (level <= 2 && !finished) unawaited(_say(widget.practice!, automatic: true));
+      return;
+    }
+    unawaited(_say(prompt, npc: true, automatic: true));
   }
 
   Future<void> _say(Phrase phrase, {bool npc = false, bool slow = false, bool automatic = false}) async {
@@ -248,7 +263,7 @@ class StreetConversationState extends ConsumerState<StreetConversation> {
     // reads the game's fixed lines and refused such a request, so a reply
     // that came without sound ended in a red « Audio indisponible ».
     final liveReply = npc && liveLine != null && phrase.audio == null;
-    final publicLine = !liveReply && phrase != guestReply && phrase != guestSuggestion && !(dialogue.segmented && !npc);
+    final publicLine = !liveReply && phrase != guestReply && phrase != guestSuggestion && (!dialogue.segmented || npc || phrase == widget.practice);
     final cityVoice = url == null && phrase.audio == null && phrase.id == null && publicLine ? ref.read(courseSpeechProvider) : null;
     final audio = url != null || phrase.audio != null || cityVoice != null ? player : voice?.server?.player;
     progress.value = 0;
@@ -293,8 +308,8 @@ class StreetConversationState extends ConsumerState<StreetConversation> {
       }
       if (voice?.canSay(expressionId: phrase.id) == true) {
         await voice!.say(text: phrase.ru, expressionId: phrase.id, slow: slow);
-      } else if (liveReply && automatic) {
-        // This reply came as text only. Reading goes on without an error.
+      } else if (automatic && (liveReply || widget.cue != null)) {
+        // This line came as text only. Reading goes on without an error.
       } else if (mounted && id == playId) {
         _error('Audio indisponible. Réessayez ou continuez par écrit.');
       }
@@ -708,8 +723,30 @@ class StreetConversationState extends ConsumerState<StreetConversation> {
     );
   }
 
+  // The answer to give in a mission: what it means, all of it, and the
+  // words to say now. The bubble above holds the resident's line.
+  Widget _answer(Phrase whole) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        whole.fr,
+        style: const TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w700, height: 1.25),
+      ),
+      const SizedBox(height: 6),
+      PhraseModel(
+        whole.ru,
+        script: widget.prefs.script,
+        at: dialogue.segmented ? _said : null,
+        count: dialogue.chunk,
+        hear: locked || player == null ? null : () => _say(whole),
+      ),
+    ],
+  );
+
   Widget _guide(bool online) {
     final exchange = dialogue.exchange;
+    final mission = widget.cue != null && (level <= 2 || hint || preview != null) ? widget.practice : null;
     final answer = model.phrase;
     final compare = preview != null;
     final choices = level == 2 || level > 2 && (compare || hint);
@@ -717,6 +754,14 @@ class StreetConversationState extends ConsumerState<StreetConversation> {
     final title = compare
         ? 'Comparez votre voix au modèle'
         : switch (level) {
+            _ when mission != null =>
+              !dialogue.segmented
+                  ? 'Dites à voix haute'
+                  : '${dialogue.retry
+                        ? 'Encore une fois'
+                        : level == 1
+                        ? 'Dites un mot'
+                        : 'Dites ces mots'} · ${dialogue.stepLabel}',
             1 =>
               dialogue.retry
                   ? 'Encore une fois · ${dialogue.stepLabel}'
@@ -756,7 +801,10 @@ class StreetConversationState extends ConsumerState<StreetConversation> {
             const SizedBox(height: 5),
             guestSuggestion!.ru.isEmpty ? const Text('Posez une autre question en russe.') : _model(guestSuggestion!),
           ],
-          if (full && liveLine == null) ...[
+          if (mission != null) ...[
+            const SizedBox(height: 5),
+            _answer(mission),
+          ] else if (full && liveLine == null) ...[
             const SizedBox(height: 5),
             if (!choices || compare) _model(answer),
             if (choices && exchange.replies.length > 1)
@@ -830,30 +878,23 @@ class StreetConversationState extends ConsumerState<StreetConversation> {
     );
   }
 
+  /// Words of the answer already said.
+  int get _said => dialogue.segmented ? dialogue.part * dialogue.chunk : 0;
+
   bool get _showTranslation => level != 1 || finished || prompt.ru != model.phrase.ru || model.phrase.fr.isEmpty;
 
   Widget _tools(bool mic, double width) {
-    Widget tool(IconData icon, String text, VoidCallback press) => TextButton.icon(
-      style: TextButton.styleFrom(
-        elevation: 2,
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xff42349a),
-        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-        minimumSize: const Size(0, 42),
-        padding: EdgeInsets.symmetric(horizontal: width < 340 ? 8 : 13),
-      ),
-      onPressed: locked ? null : press,
-      icon: Icon(icon, size: 17),
-      label: Text(text),
-    );
+    Widget tool(IconData icon, String text, VoidCallback press) => CloseUpTool(icon, text, locked ? null : press, narrow: width < 340);
     return Wrap(
       alignment: WrapAlignment.center,
       spacing: 6,
       children: [
         if (_showTranslation) tool(LucideIcons.languages, translated ? 'Masquer' : 'Traduire', () => _help(true)),
         if (finished && widget.onLeave != null) tool(LucideIcons.rotateCcw, 'Recommencer', _again),
-        if (!finished && level > 1) tool(LucideIcons.lightbulb, hint ? 'Fermer' : 'Indice', () => _help(false)),
-        if (!finished && mic && preview == null)
+        if (!finished && level > (widget.cue == null ? 1 : 2)) tool(LucideIcons.lightbulb, hint ? 'Fermer' : 'Indice', () => _help(false)),
+        if (widget.onWords case final words?)
+          tool(LucideIcons.layoutGrid, 'Mots', () => words(_said))
+        else if (!finished && mic && preview == null)
           tool(typing ? LucideIcons.mic : LucideIcons.keyboard, typing ? 'Parler' : 'Écrire', () {
             if (typing) FocusManager.instance.primaryFocus?.unfocus();
             setState(() => typing = !typing);
@@ -875,7 +916,6 @@ class StreetConversationState extends ConsumerState<StreetConversation> {
     final local = !online && checker == null && guest == null;
     final keeps = guest == null && (online ? ref.watch(accountProvider).lastReport?.keepsRecordings ?? false : checker?.keepsRecordings ?? false);
     final keyboard = widget.keyboard;
-    final pad = MediaQuery.paddingOf(context);
     final guide = !finished && (level <= 2 || !busy && !recording && (hint || preview != null || (!online && !keyboard)));
     final voiceUse = guest != null
         ? _VoiceUse.cloudflare
@@ -890,13 +930,8 @@ class StreetConversationState extends ConsumerState<StreetConversation> {
     final silent = liveLine != null && liveLine!.audioUrl == null && !liveLine!.voicePending && prompt.audio == null;
     return LayoutBuilder(
       builder: (context, box) {
-        final w = box.maxWidth, h = box.maxHeight;
-        final wide = w > h * 1.12;
-        final bottom = math.max(pad.bottom, keyboard ? 7.0 : 16.0);
-        final width = math.min(430.0, wide ? math.max(310.0, w * .46) : w - 28);
-        // With the keyboard up the street is hidden anyway: give the room to
-        // the word being typed. It was squeezed to a strip above the field.
-        final maxHeight = math.max(80.0, h * (keyboard ? .66 : wide ? .49 : .41) - bottom);
+        final h = box.maxHeight;
+        final width = CloseUpPanel.width(box);
         final icons = h > 325 && !keyboard && (_showTranslation || mic != null && preview == null) && (level == 1 || !locked);
         // Without that row, keep the way to the keyboard or the microphone:
         // on a short screen a refused microphone left no way to answer.
@@ -928,62 +963,65 @@ class StreetConversationState extends ConsumerState<StreetConversation> {
                 replay: locked ? null : () => _say(prompt, npc: true),
                 slower: locked ? null : () => _say(prompt, npc: true, slow: true),
               ),
-            Positioned(
-              left: wide ? math.max(pad.left, 15) : (w - width) / 2,
-              bottom: bottom,
-              width: width,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: math.max(122, maxHeight)),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (guide || caption != null)
-                      Flexible(
-                        child: Material(
-                          color: const Color(0xfffefdfc),
-                          elevation: 5,
-                          borderRadius: BorderRadius.circular(21),
-                          clipBehavior: Clip.antiAlias,
-                          child: SingleChildScrollView(
-                            key: ValueKey((level, dialogue.stage, hint, caption)),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                if (caption != null)
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(14, 9, 14, 7),
-                                    child: Text(
-                                      caption,
-                                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: message == null ? ink : const Color(0xff9c2336)),
-                                    ),
-                                  ),
-                                if (guide) _guide(online),
-                              ],
-                            ),
-                          ),
+            CloseUpPanel(
+              box,
+              keyboard: keyboard,
+              children: [
+                if (guide || caption != null)
+                  Flexible(
+                    child: Material(
+                      color: const Color(0xfffefdfc),
+                      elevation: 5,
+                      borderRadius: BorderRadius.circular(21),
+                      clipBehavior: Clip.antiAlias,
+                      child: SingleChildScrollView(
+                        key: ValueKey((level, dialogue.stage, hint, caption)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (caption != null)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(14, 9, 14, 7),
+                                child: Text(
+                                  caption,
+                                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: message == null ? ink : const Color(0xff9c2336)),
+                                ),
+                              ),
+                            if (guide) _guide(online),
+                          ],
                         ),
                       ),
-                    if (icons) ...[const SizedBox(height: 6), _tools(mic != null, width)],
-                    const SizedBox(height: 7),
-                    if (swap)
-                      Row(
-                        children: [
-                          Expanded(child: _action(mic, voiceUse)),
-                          const SizedBox(width: 7),
-                          IconButton.filled(
-                            tooltip: typing ? 'Parler' : 'Écrire',
-                            style: IconButton.styleFrom(backgroundColor: Colors.white, foregroundColor: ink, minimumSize: const Size.square(48)),
-                            icon: Icon(typing ? LucideIcons.mic : LucideIcons.keyboard, size: 21),
-                            onPressed: () => setState(() => typing = !typing),
-                          ),
-                        ],
-                      )
-                    else
-                      _action(mic, voiceUse),
-                  ],
-                ),
-              ),
+                    ),
+                  ),
+                if (icons) ...[const SizedBox(height: 6), _tools(mic != null, width)],
+                const SizedBox(height: 7),
+                if (swap)
+                  Row(
+                    children: [
+                      Expanded(child: _action(mic, voiceUse)),
+                      const SizedBox(width: 7),
+                      IconButton.filled(
+                        tooltip: widget.onWords != null
+                            ? 'Mots'
+                            : typing
+                            ? 'Parler'
+                            : 'Écrire',
+                        style: IconButton.styleFrom(backgroundColor: Colors.white, foregroundColor: ink, minimumSize: const Size.square(48)),
+                        icon: Icon(
+                          widget.onWords != null
+                              ? LucideIcons.layoutGrid
+                              : typing
+                              ? LucideIcons.mic
+                              : LucideIcons.keyboard,
+                          size: 21,
+                        ),
+                        onPressed: widget.onWords == null ? () => setState(() => typing = !typing) : () => widget.onWords!(_said),
+                      ),
+                    ],
+                  )
+                else
+                  _action(mic, voiceUse),
+              ],
             ),
           ],
         );
