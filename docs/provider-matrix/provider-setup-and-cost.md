@@ -187,6 +187,10 @@ reply was recorded at about a twentieth of its bill, and the per-learner monthly
   | Recorded before | $0.0000285 | $0.0000285 |
   | Recorded now, for the same clips | $0.00069–$0.00083 | $0.00057–$0.00068 |
 
+- **Other lines and voices, a third round the same day** (six clips, one try each; same file, "Third round", also
+  with alexHonore/langQuest#62): lines of 40 to 171 characters, clips of 2.76 to 11.80 s, billed $0.00043 to $0.00259.
+  Recorded for the same clips: 0.4 to 3.7% above the figure billed. The reply of four sentences (171 characters):
+  $0.00186 recorded for $0.00180 billed on the lighter voice, $0.00265 for $0.00259 on the current one.
 - **The delivery instruction is not counted.** Gemini speech bills its input by token, not by character: those bills
   leave about $0.00001 for all the input (text and the 79 characters of instruction), less than the $0.0000285 the
   text alone already counts. That is why the record sits 2 to 3% above the bill; with the instruction's characters it
@@ -219,7 +223,8 @@ The voice: $0.000028 before, $0.0006 to $0.0008 now.
   (Claude Sonnet 5.5: about $0.008 a reply over 4 replies), so there the voice changes little.
 - On the economy route a course that already answers on GPT 6 Luna changes nothing a learner can notice.
 - Real use is far below: in December 2026 up to the 26th the highest learner stood at $0.064.
-- **The limits were not changed.** Whether $5 and $10 stay is the owner's decision (`HANDOFF.md` §9).
+- **The limits stay at $5 and $10**: the owner's decision of 2026-12-26, taken with the table above. Nothing was
+  changed in `AI_LEARNER_SOFT_USD`, `AI_LEARNER_CAP_USD` or their defaults in `apps/api/src/lib/ai-budget.ts`.
 
 ## 4. Honest gaps
 

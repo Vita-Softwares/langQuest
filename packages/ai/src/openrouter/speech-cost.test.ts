@@ -3,8 +3,8 @@
  * is nearly all of a clip's price; counting the text alone recorded a reply at a twentieth of its bill.
  *
  * The billed figures are those of 2026-12-26: one game line of 57 characters with a delivery instruction of 79,
- * four clips per model, each cost as OpenRouter reported it (`docs/provider-matrix/provider-setup-and-cost.md` §3.1).
- * No request leaves this file.
+ * four clips per model, then six clips of a third round (other voices, lines of 40 to 171 characters), each cost as
+ * OpenRouter reported it (`docs/provider-matrix/provider-setup-and-cost.md` §3.1). No request leaves this file.
  */
 import { describe, expect, it } from 'vitest';
 import type { AiRequestRecord, AiRequestSink } from '../reasoner';
@@ -31,6 +31,19 @@ const BILLED = [
   { model: LIGHTER, seconds: 4.32, usd: 0.00066 },
 ] as const;
 
+/**
+ * The third round of that day, one try each: the characters of the line, the length of the clip, its cost. The
+ * same game line on both models, a reply of four sentences on both, a suggested answer and a Spanish line.
+ */
+const THIRD_ROUND = [
+  { model: LIGHTER, characters: 57, seconds: 3.68, usd: 0.00056 },
+  { model: VOICE, characters: 57, seconds: 3.85, usd: 0.00088 },
+  { model: LIGHTER, characters: 171, seconds: 11.8, usd: 0.0018 },
+  { model: VOICE, characters: 171, seconds: 11.4, usd: 0.00259 },
+  { model: LIGHTER, characters: 41, seconds: 4.28, usd: 0.00066 },
+  { model: LIGHTER, characters: 40, seconds: 2.76, usd: 0.00043 },
+] as const;
+
 /** A clip of 16-bit PCM of that length. */
 const sound = (seconds: number, rate = 24_000, channels = 1): Uint8Array => new Uint8Array(Math.round(seconds * rate) * channels * 2);
 
@@ -53,6 +66,19 @@ describe('what a spoken line is recorded to cost', () => {
       expect(usd, `${clip.model} ${clip.seconds} s`).toBeGreaterThanOrEqual(clip.usd + 0.000005);
       expect(usd, `${clip.model} ${clip.seconds} s`).toBeLessThanOrEqual(clip.usd * 1.05);
     }
+  });
+
+  it('holds for other lines and voices, a reply of four sentences included: at the figure billed or up to 5% above', async () => {
+    for (const clip of THIRD_ROUND) {
+      const usd = await cost({ model: clip.model, input: 'я'.repeat(clip.characters), responseFormat: 'pcm' }, sound(clip.seconds));
+      const label = `${clip.model} ${clip.characters} characters ${clip.seconds} s`;
+      // A figure is written with two digits and may stand for half a unit of the last one more: for two of these
+      // clips the record could then be under the bill, by less than half a percent.
+      expect(usd, label).toBeGreaterThanOrEqual(clip.usd);
+      expect(usd, label).toBeLessThanOrEqual(clip.usd * 1.05);
+    }
+    // The longest clip, 11.80 s: 295 audio tokens and 171 characters.
+    expect(await cost({ model: LIGHTER, input: 'я'.repeat(171), responseFormat: 'pcm' }, sound(11.8))).toBeCloseTo(171 * 0.0000005 + 295 * 0.000006, 10);
   });
 
   it('was a twentieth of that while only the text was counted', () => {
