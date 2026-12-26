@@ -41,7 +41,7 @@ const _etangs = <Adventure>[
     0,
     Neighbor.olga,
     'H',
-    'La balle de Ryzhik',
+    'Le ballon de Ryzhik',
     need: 'Ryzhik, le corgi d’Olga, a perdu son ballon. Il ne veut plus avancer.',
     cue: Line('Мяч под скамейкой.', 'Le ballon est sous le banc.'),
     ask: 'Où est le ballon ?',

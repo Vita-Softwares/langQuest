@@ -70,7 +70,7 @@ void main() {
     await enter(t);
     await press(t, 'Carnet');
     await press(t, 'Missions');
-    await press(t, 'La balle de Ryzhik');
+    await press(t, 'Le ballon de Ryzhik');
     await press(t, 'Accepter');
     // Olga speaks. Walking away leaves the mission open.
     await press(t, 'Repartir');
@@ -88,7 +88,7 @@ void main() {
     expect(notice, findsNothing);
     // The paused story is the next step on offer, one tap from resuming.
     expect(find.textContaining('Mission en pause'), findsOneWidget);
-    await press(t, 'La balle de Ryzhik');
+    await press(t, 'Le ballon de Ryzhik');
     expect(find.text('Reprendre'), findsOneWidget);
   });
 
@@ -190,11 +190,12 @@ void main() {
     // The errand. Nobody is waited on, and the ball has a button of its own.
     expect(world.awaited, isNull);
     // Beside Olga, what she said can be heard again. The button offered
-    // small talk that led nowhere.
-    expect(says('Réécouter Olga'), findsOneWidget);
+    // small talk that led nowhere. It is not the purple one: that is kept
+    // for the ball.
+    expect(find.text('Réécouter Olga'), findsOneWidget);
     expect(find.text('Parler à Olga'), findsNothing);
-    await t.tap(main);
-    await frames(t);
+    expect(main, findsNothing);
+    await press(t, 'Réécouter Olga');
     expect(find.text(a.cue.ru), findsOneWidget);
     expect(find.text(a.errand!.label), findsOneWidget);
     await press(t, 'J’y vais');
@@ -204,6 +205,7 @@ void main() {
     await frames(t);
     await press(t, 'Y aller à pied');
     expect(says(a.errand!.label), findsOneWidget);
+    expect(find.text('Réécouter Olga'), findsOneWidget);
     // Enter presses the main button, whatever it says.
     await t.sendKeyDownEvent(LogicalKeyboardKey.enter);
     await t.sendKeyUpEvent(LogicalKeyboardKey.enter);

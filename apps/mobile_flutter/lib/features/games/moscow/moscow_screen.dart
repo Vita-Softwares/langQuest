@@ -926,9 +926,10 @@ class _MoscowScreenState extends ConsumerState<MoscowScreen> with SingleTickerPr
   // the street's north end: the way on to the next district was hidden
   // behind « Entrer » for whoever walked straight up the street.
   List<_Offer> _places() {
+    final a = book.active, busy = a != null;
     if (shop case final place?) {
       return [
-        _Offer(place == StreetShop.home ? Icons.home_outlined : Icons.storefront, place.label, () {
+        _Offer(place == StreetShop.home ? Icons.home_outlined : Icons.storefront, place.label, aside: busy, () {
           if (place == StreetShop.home) {
             _threshold();
           } else if (place == StreetShop.furniture) {
@@ -948,10 +949,22 @@ class _MoscowScreenState extends ConsumerState<MoscowScreen> with SingleTickerPr
     return [
       // Whoever walked to the very end of a street means to go on.
       if (next != null)
-        _Offer(closed ? Icons.lock_outline : Icons.directions_walk, 'Traverser · ${zones[next]}', () => _travel(Trip(next, edge: edge)), locked: closed),
-      if (counter) _Offer(Icons.storefront, book.signs[book.homeBusiness], () => _journal(Panel.projects)),
+        _Offer(
+          closed ? Icons.lock_outline : Icons.directions_walk,
+          'Traverser · ${zones[next]}',
+          () => _travel(Trip(next, edge: edge)),
+          locked: closed,
+          aside: busy && a.zone != next,
+        ),
+      if (counter) _Offer(Icons.storefront, book.signs[book.homeBusiness], () => _journal(Panel.projects), aside: busy),
       if (door)
-        _Offer(shut ? Icons.lock_outline : Icons.door_front_door, 'Entrer · ${venues[book.zone]}', () => _travel(Trip(book.zone, inside: true)), locked: shut),
+        _Offer(
+          shut ? Icons.lock_outline : Icons.door_front_door,
+          'Entrer · ${venues[book.zone]}',
+          () => _travel(Trip(book.zone, inside: true)),
+          locked: shut,
+          aside: busy,
+        ),
     ];
   }
 
@@ -973,12 +986,12 @@ class _MoscowScreenState extends ConsumerState<MoscowScreen> with SingleTickerPr
       if (mission) _Offer(lead.icon, lead.label, lead.run),
       if (person != null && !same)
         again
-            ? _Offer(LucideIcons.ear, 'Réécouter ${person.label}', () => _talk(person, mission: true))
-            : _Offer(LucideIcons.messageCircleMore, 'Parler à ${person.label}', () => _talk(person)),
+            ? _Offer(LucideIcons.ear, 'Réécouter ${person.label}', () => _talk(person, mission: true), aside: true)
+            : _Offer(LucideIcons.messageCircleMore, 'Parler à ${person.label}', () => _talk(person), aside: a != null),
       ..._places(),
     ];
     // What is locked is never the main button: it goes last, in white.
-    return [...all.where((o) => !o.locked), ...all.where((o) => o.locked)];
+    return [...all.where((o) => !o.locked && !o.aside), ...all.where((o) => !o.locked && o.aside), ...all.where((o) => o.locked)];
   }
 
   /// What the main button does right now. A locked door is never the main
@@ -990,11 +1003,13 @@ class _MoscowScreenState extends ConsumerState<MoscowScreen> with SingleTickerPr
 
   // One main action, always in the same place and the same purple. What else
   // is on offer sits above it in white. The second button used to move up
-  // and down the screen depending on who stood nearby.
+  // and down the screen depending on who stood nearby. During a mission,
+  // purple is for the way on only: a chat with whoever stood there took the
+  // main button and looked like the next step.
   Widget _dock() {
     final offers = _offers();
     if (offers.isEmpty) return const SizedBox.shrink();
-    final main = offers.first.locked ? null : offers.first;
+    final main = offers.first.locked || offers.first.aside ? null : offers.first;
     final others = main == null ? offers : offers.sublist(1);
     return Positioned(
       bottom: 30,
@@ -1342,9 +1357,12 @@ class _Lead {
 
 /// Something the player can do from here.
 class _Offer {
-  const _Offer(this.icon, this.label, this.run, {this.locked = false});
+  const _Offer(this.icon, this.label, this.run, {this.locked = false, this.aside = false});
   final IconData icon;
   final String label;
   final VoidCallback run;
   final bool locked;
+
+  /// Leads away from the running mission.
+  final bool aside;
 }
