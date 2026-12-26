@@ -31,6 +31,13 @@ class CloseUpPanel extends StatelessWidget {
   final double share;
 
   static bool wide(BoxConstraints box) => box.maxWidth > box.maxHeight * 1.12;
+
+  /// A phone held sideways: the panel has one side from top to bottom, and
+  /// the speech bubble goes over the resident on the other.
+  static bool sideways(BoxConstraints box) => wide(box) && box.maxHeight < 500;
+
+  /// Too short for everything: what is not needed to answer gives way.
+  static bool short(BoxConstraints box) => box.maxHeight < 620;
   static double width(BoxConstraints box) => math.min(430.0, wide(box) ? math.max(310.0, box.maxWidth * .46) : box.maxWidth - 28);
 
   @override
@@ -40,14 +47,19 @@ class CloseUpPanel extends StatelessWidget {
     final bottom = math.max(pad.bottom, keyboard ? 7.0 : 16.0);
     // With the keyboard up the street is hidden anyway: give the room to
     // the word being typed. It was squeezed to a strip above the field.
+    // A short screen gives it to the buttons: they come after the words.
     final maxHeight = math.max(
       80.0,
-      h *
-              (keyboard
-                  ? .66
-                  : across
-                  ? math.max(.49, share)
-                  : share) -
+      (!keyboard && sideways(box)
+              ? h - pad.top - 66
+              : h *
+                    (keyboard
+                        ? .66
+                        : across
+                        ? math.max(.49, share)
+                        : h < 700
+                        ? math.max(.62, share)
+                        : share)) -
           bottom,
     );
     return Positioned(
@@ -147,14 +159,19 @@ class SpeechBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top + 69;
+    final pad = MediaQuery.paddingOf(context);
     final written = cityLine(script, line.ru, line.latin);
     return LayoutBuilder(
       builder: (context, box) {
         final w = box.maxWidth, h = box.maxHeight;
-        final wide = w > h * 1.12;
-        final width = math.min(wide ? w * .46 : w - 30, 364.0);
-        final tight = h < 500;
+        final sideways = CloseUpPanel.sideways(box);
+        final wide = CloseUpPanel.wide(box) && !sideways;
+        final top = pad.top + (sideways ? 12 : 69);
+        // Sideways, it stands between the panel and the settings button.
+        final beside = math.max(pad.left, 15) + CloseUpPanel.width(box) + 12, edge = w - pad.right - 74;
+        final width = sideways ? (edge - beside).clamp(230.0, 364.0) : math.min(wide ? w * .46 : w - 30, 364.0);
+        // The other alphabet is the first to go on a short screen.
+        final short = CloseUpPanel.short(box) || translated && line.fr.isNotEmpty && h < 700;
         return AnimatedBuilder(
           animation: world.framing,
           child: Padding(
@@ -202,7 +219,7 @@ class SpeechBubble extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Semantics(liveRegion: true, child: _words(written.lead)),
-                        if (written.under case final under? when !tight)
+                        if (written.under case final under? when !short)
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
                             child: Text(under, style: const TextStyle(fontSize: 14, color: Color(0xff625e76))),
@@ -224,16 +241,24 @@ class SpeechBubble extends StatelessWidget {
           ),
           builder: (context, child) {
             final head = StreetCamera(box.biggest, world).point(world.people[person]!.pos, 1.92);
-            final left = wide ? 15.0 : (head.dx - width * .5).clamp(15.0, w - width - 15 + .001);
-            final bottom = wide ? top + math.min(210.0, math.max(94.0, (h - top) * .51)) : math.max(top + 100, math.min(head.dy - 18, h * .46));
+            final left = sideways
+                ? (head.dx - width * .5).clamp(edge - width - .001 < beside ? edge - width - .001 : beside, edge - width + .001)
+                : wide
+                ? 15.0
+                : (head.dx - width * .5).clamp(15.0, w - width - 15 + .001);
+            final bottom = sideways
+                ? math.max(top + 112, h * .42)
+                : wide
+                ? top + math.min(210.0, math.max(94.0, (h - top) * .51))
+                : math.max(math.max(top + 100, h < 700 ? h * .365 : 0), math.min(head.dy - 18, h * .46));
             final x = (head.dx - left).clamp(30.0, width - 30);
             return Stack(
               children: [
                 Positioned(
                   left: left,
                   width: width,
-                  top: wide ? top : null,
-                  bottom: wide ? null : h - bottom,
+                  top: wide || sideways ? top : null,
+                  bottom: wide || sideways ? null : h - bottom,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(maxHeight: bottom - top),
                     child: CustomPaint(key: const ValueKey('moscow-bubble'), painter: _BubbleShape(x, wide), child: child),

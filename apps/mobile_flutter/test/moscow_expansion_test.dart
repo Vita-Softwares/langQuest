@@ -428,11 +428,12 @@ void main() {
     // Olga asks, and the answer is the player's own line.
     expect(find.text(a.back!.ru), findsOneWidget);
     expect(find.text(a.say.fr), findsOneWidget);
-    expect(find.text('Mot 1 sur 3'), findsOneWidget);
+    // On a phone this short, the count of the words leaves them the room.
+    expect(find.text(a.say.ru), findsOneWidget);
+    expect(find.text('Mot 1 sur 3'), findsNothing);
     await choose('Écrire');
     await t.enterText(find.byType(TextField), 'wrong');
     await choose('Valider ce mot');
-    expect(find.text('Mot 1 sur 3'), findsOneWidget);
     // A wrong word is told in the colour of « try again », not of success.
     expect(find.byKey(const ValueKey('moscow-retry')), findsOneWidget);
     expect(find.byKey(const ValueKey('moscow-ok')), findsNothing);

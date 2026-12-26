@@ -365,7 +365,7 @@ class MissionTalkState extends ConsumerState<MissionTalk> implements CloseUp {
 
   List<Widget> _relay() => [_cap(a.errand?.label ?? ''), _note('Écoutez ${widget.person.label}, puis retrouvez ${a.who.label}.')];
 
-  List<Widget> _puzzle() {
+  List<Widget> _puzzle(bool short) {
     final puzzle = a.puzzle!, at = picks.length;
     return [
       _title(puzzle.title),
@@ -375,15 +375,15 @@ class MissionTalkState extends ConsumerState<MissionTalk> implements CloseUp {
           borderRadius: BorderRadius.circular(4),
           child: LinearProgressIndicator(value: at / puzzle.steps.length, minHeight: 6, color: purple, backgroundColor: const Color(0xffe8e6ee)),
         ),
-        PhraseModel(puzzle.steps[at].$1, script: widget.prefs.script),
+        PhraseModel(puzzle.steps[at].$1, script: widget.prefs.script, short: short),
         if (hint) _note(puzzle.help),
       ],
       ChoiceGrid([for (final s in puzzle.choices) _w(s)], _pick),
     ];
   }
 
-  List<Widget> _answer() => [
-    _cap('À vous de répondre'),
+  List<Widget> _answer(bool short) => [
+    if (!short) _cap('À vous de répondre'),
     PhraseBuilder(
       a.say,
       key: ValueKey(a.id),
@@ -394,6 +394,7 @@ class MissionTalkState extends ConsumerState<MissionTalk> implements CloseUp {
       tell: (text) => _tell(text, amiss: text != null),
       hear: () => unawaited(_say(a.say)),
       speak: _speak,
+      short: short,
     ),
   ];
 
@@ -430,18 +431,18 @@ class MissionTalkState extends ConsumerState<MissionTalk> implements CloseUp {
       );
     }
     final now = _scene;
-    final rows = switch (now) {
-      _Scene.listen => _listen(),
-      _Scene.errand => _errand(),
-      _Scene.relay => _relay(),
-      _Scene.puzzle => _puzzle(),
-      _Scene.answer => _answer(),
-      _Scene.outcome => _outcome(),
-    };
     final action = _action();
     return LayoutBuilder(
       builder: (context, box) {
-        final narrow = CloseUpPanel.width(box) < 340;
+        final narrow = CloseUpPanel.width(box) < 340, short = CloseUpPanel.short(box);
+        final rows = switch (now) {
+          _Scene.listen => _listen(),
+          _Scene.errand => _errand(),
+          _Scene.relay => _relay(),
+          _Scene.puzzle => _puzzle(short),
+          _Scene.answer => _answer(short),
+          _Scene.outcome => _outcome(),
+        };
         return Stack(
           fit: StackFit.expand,
           children: [

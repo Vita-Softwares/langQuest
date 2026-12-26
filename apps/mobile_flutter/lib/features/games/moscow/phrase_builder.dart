@@ -56,12 +56,15 @@ class ChoiceGrid extends StatelessWidget {
 /// A Russian sentence to say: the whole of it, with the words to produce now
 /// in colour. [at] null: nothing is set apart.
 class PhraseModel extends StatelessWidget {
-  const PhraseModel(this.ru, {super.key, required this.script, this.at, this.count = 1, this.hear});
+  const PhraseModel(this.ru, {super.key, required this.script, this.at, this.count = 1, this.hear, this.short = false});
   final String ru;
   final ScriptDisplay script;
   final int? at;
   final int count;
   final VoidCallback? hear;
+
+  /// Written once, in the alphabet the learner reads first.
+  final bool short;
 
   Widget _written(ScriptDisplay display, TextStyle style) {
     final steps = phraseSteps(ru);
@@ -85,7 +88,7 @@ class PhraseModel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final both = cityLine(script, ru).under != null;
+    final both = !short && cityLine(script, ru).under != null;
     return Row(
       children: [
         if (hear != null) ...[
@@ -125,6 +128,7 @@ class PhraseBuilder extends StatefulWidget {
     this.from = 0,
     this.hear,
     this.speak,
+    this.short = false,
   });
   final Line line;
   final int level;
@@ -144,6 +148,9 @@ class PhraseBuilder extends StatefulWidget {
 
   /// Says it aloud instead, going on from the words already given.
   final ValueChanged<int>? speak;
+
+  /// Keeps to the sentence and the words, for a short screen.
+  final bool short;
   @override
   State<PhraseBuilder> createState() => _PhraseBuilderState();
 }
@@ -268,22 +275,23 @@ class _PhraseBuilderState extends State<PhraseBuilder> {
     final options = [word, if (other != null) pieces[other]];
     return [
       _meaning(),
-      PhraseModel(widget.line.ru, script: widget.script, at: at, hear: widget.hear),
-      Row(
-        children: [
-          Text(
-            'Mot ${at + 1} sur ${pieces.length}',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _onSoft),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(value: picks.length / pieces.length, minHeight: 6, color: purple, backgroundColor: const Color(0xffe8e6ee)),
+      PhraseModel(widget.line.ru, script: widget.script, at: at, hear: widget.hear, short: widget.short),
+      if (!widget.short)
+        Row(
+          children: [
+            Text(
+              'Mot ${at + 1} sur ${pieces.length}',
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _onSoft),
             ),
-          ),
-        ],
-      ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(value: picks.length / pieces.length, minHeight: 6, color: purple, backgroundColor: const Color(0xffe8e6ee)),
+              ),
+            ),
+          ],
+        ),
       if (typing) ...[
         _field('Un mot en russe ou en latin', _word),
         _confirm('Valider ce mot', () => _word(input.text)),
@@ -301,7 +309,7 @@ class _PhraseBuilderState extends State<PhraseBuilder> {
 
   List<Widget> _allWords() => [
     _meaning(),
-    if (hint) PhraseModel(widget.line.ru, script: widget.script, hear: widget.hear),
+    if (hint) PhraseModel(widget.line.ru, script: widget.script, hear: widget.hear, short: widget.short),
     if (typing)
       _field('En russe ou en lettres latines', _check)
     else ...[
