@@ -49,12 +49,13 @@ export const COURSE_VOICE_MODEL = 'google/gemini-3.8-flash-tts';
 export const LIVE_VOICE_MODEL = 'google/gemini-3.8-flash-lite-tts';
 
 /**
- * The provider voices of this registry that OpenRouter's catalog lists for `LIVE_VOICE_MODEL` (read 2026-12-25; it
- * lists the same thirty names for both models). On the live API with the lighter model, a test heard `Orus` on
- * 2026-12-26 and `Kore` on 2026-10-14 and 2026-11-11, when part of this registry used that model (until 2026-12-16,
- * with `Charon` and `Aoede` too, which no test recorded). `Puck` and `Sulafat` are listed, never asked. The regional
- * names the catalog lists for neither model (`en-gb-tutor-1`, `en-gb-tutor-14`, `fr-ca-tutor-1`) are left out: add
- * one only after it answered on the lighter model.
+ * The provider voices of this registry that OpenRouter's catalog lists for `LIVE_VOICE_MODEL` (read 2026-12-25 and
+ * 2026-12-26; it lists the same thirty names for both models). On the live API with the lighter model, `Orus`,
+ * `Aoede`, `Puck` and `Charon` answered on 2026-12-26 (docs/provider-matrix/reply-speed-2026-12-25.md) and `Kore` on
+ * 2026-10-14 and 2026-11-11, when part of this registry used that model. `Sulafat` (`fr-fr-f-3`, `ht-f-1`) is
+ * listed, never asked: if the lighter model refuses it, the voice's own model speaks the line. The regional names the
+ * catalog lists for neither model (`en-gb-tutor-1`, `en-gb-tutor-14`, `fr-ca-tutor-1`) are left out: add one only
+ * after it answered on the lighter model.
  */
 const LIVE_PROVIDER_VOICES: ReadonlySet<string> = new Set(['Aoede', 'Charon', 'Kore', 'Orus', 'Puck', 'Sulafat']);
 

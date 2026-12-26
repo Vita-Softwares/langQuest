@@ -118,7 +118,8 @@ the provider-reported `usage.cost` always wins for the `ai_requests` ledger.
   (`LIVE_VOICE_MODEL`, `liveModelFor` in `packages/ai/src/speech/voices.ts`). Shared approved content keeps the
   voice's own model, so no stored clip or cache key changes. The game Worker does the same for a resident's reply
   (`apps/api/moscow-pilot/speech.mjs`). A voice's capability names both: `model=` (the evidence above is about it)
-  and `live_model=`.
+  and `live_model=`. On 2026-12-26 `Orus`, `Aoede`, `Puck` and `Charon` answered on the lighter model with these
+  requests (`reply-speed-2026-12-25.md`, "Voice").
 
 ### Profile overlay semantics (`ModelProfileRegistry.refresh`)
 

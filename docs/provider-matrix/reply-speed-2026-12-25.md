@@ -71,7 +71,8 @@ For comparison, from the two prompt-test rounds of the same week: the game's mod
 
 The four requests refused on the 25th, then a second round, both at the owner's request once the account had
 credit: 16 requests sent, 16 answered, $0.005647 in all (each cost as OpenRouter reported it). Sent from a cloud
-session at 05:49 and 06:19 UTC. The first round began with the current voice, the second with the lighter one.
+session at 05:49 and 06:19 UTC. The first round began with the current voice, the second with the lighter one. A
+third round the same day tried the other voices and a longer line (below).
 
 | Voice of one game line | Tries | First sound received | Whole clip received | Length of the clip | Cost per clip |
 | --- | --- | --- | --- | --- | --- |
@@ -119,10 +120,48 @@ session at 05:49 and 06:19 UTC. The first round began with the current voice, th
   today, the voice being over two thirds of it. About 2.2 s with the lighter voice. The line is on screen a little
   over a second after the learner's recording arrives, in both cases.
 
+### Third round: the voices not yet tried, and a longer line
+
+At the owner's request ("Run voice check", capped at 8 requests and 2 cents), after the switch below was built:
+8 requests sent at 18:17 UTC, 8 answered, $0.007037 (each cost as OpenRouter reported it). With the two rounds
+above: 24 requests, $0.012684. One try of each, so these are single figures, not ranges.
+
+| Voice, line, request | Model | First sound received | Whole clip received | Length of the clip | Cost |
+| --- | --- | --- | --- | --- | --- |
+| `Aoede`, the game line of the rounds above (57 characters), the game's request | lighter | 0.50 s | 1.05 s | 3.68 s | $0.00056 |
+| the same | current | 2.73 s | 2.78 s | 3.85 s | $0.00088 |
+| `Aoede`, a reply of four sentences (171 characters), the call server's request | lighter | 0.58 s | 2.46 s | 11.80 s | $0.00180 |
+| the same | current | 4.04 s | 4.27 s | 11.40 s | $0.00259 |
+| `Puck`, a suggested answer (41 characters), the game's request | lighter | 0.57 s | 1.27 s | 4.28 s | $0.00066 |
+| `Charon`, a Spanish line (40 characters), the call server's request | lighter | 0.56 s | 1.06 s | 2.76 s | $0.00043 |
+
+- **The three voices tried answer on the lighter model**, with the product's own request: `Aoede` (the Russian
+  female voice of calls and of 25 of the game's 45 residents), `Puck` (the game's suggested answer) and `Charon`
+  (the male voice of other courses' calls), after `Orus` above and `Kore` in October and November. That is every
+  voice of the Russian course and of the game. One voice of other courses is still untried: `Sulafat`. All six
+  clips came as `audio/pcm;rate=24000;channels=1` and pass the checks each server makes before it takes a clip
+  (the game's `finishPCM`, the call server's `no_sound`).
+- **The gain holds for a longer line.** The lighter model's clip was whole 1.7 s sooner for the short line and 1.8 s
+  sooner for the long one. Both models take longer for a longer line: the current one sent nothing for 4.0 s, the
+  lighter one sent sound from 0.6 s on, about six times faster than it plays. The game cuts a reply at 300
+  characters; nothing longer than 171 was tried.
+- **The words are right.** The two lighter clips a learner depends on most were read back by
+  `openai/whisper-large-v3`, asked as the call server asks it: the suggested answer (8 words) and the long reply
+  (31 words) came back word for word.
+- **Cost.** The lighter clip cost 36% less for the short line and 30% less for the long one in these single tries
+  (20% less on average in the rounds above, where its clips were longer).
+- **Louder on one host.** OpenRouter served the lighter model from two hosts. The clip from "Google AI Studio"
+  peaks at −3.3 dBFS, like the current model's (−2.2 and −1.7). The three from "Google" peak at −0.4 dBFS or at
+  full scale: the suggested answer touches it on 18 samples (3 in a row at most), the long reply on 2. The one
+  clip of that host in the second round did too. Whether that is heard is for the ear.
+- **Measured, not heard.** The owner received the six clips on 2026-12-26: the same line by both models in the
+  female voice (short and long), the suggested answer and the Spanish line on the lighter model.
+
 ## The lighter voice for live replies (built 2026-12-26, not deployed)
 
-Built at the owner's request after the two voice rounds. Checked by unit tests only: no paid request was sent for
-it, and neither Worker was deployed.
+Built at the owner's request after the first two voice rounds. The switch itself is checked by unit tests only, and
+neither Worker was deployed. The voices it uses were then tried on the lighter model with the product's own
+requests (third round above).
 
 - **What moves.** A line a learner is waiting on and that is never stored. In a call: a reply or an opening line
   that no script holds, and a character's own line asked again through `POST /v1/speech/synthesize`. In Balade à
@@ -155,22 +194,24 @@ it, and neither Worker was deployed.
   42 s the app waits. The safety net gets what is left, and is neither asked nor charged with less than 10 s left.
 - **Not healed: a lighter model that hangs.** The request runs out of time as it does today (30 s in calls, 35 s
   in the game) and the reply stays without a voice. A shorter patience for the lighter model, with the current one
-  behind it, needs the time a longer line takes first: one line of 57 characters was timed.
+  behind it, is not built: its clip of 171 characters was whole after 2.5 s in one try, and a few more tries of
+  long lines would say where to set it.
 - **What the server says about a voice** (`capability.notes`, returned beside a clip) names both models: `model`,
   which the evidence is about, and `live_model` where the voice has one. A character's line asked again through
   `POST /v1/speech/synthesize` is a new clip each time, by the lighter model first: not always the model that
   spoke it in the call (the safety net may have, and a line of a mission's own script is spoken there by the model
   of the course's recordings).
 - **Voices.** The six standard names the registry uses (`Aoede`, `Charon`, `Kore`, `Orus`, `Puck`, `Sulafat`) are
-  in OpenRouter's catalog for both models, which list the same thirty. A test heard `Orus` on the lighter model
-  (above) and `Kore` on 2026-10-14 and 2026-11-11 (`ai-capability-matrix.md`). `Charon` and `Aoede` were set on it
-  in the registry until 2026-12-16 with no test on record; `Puck` and `Sulafat` were never asked of it. The three
-  regional names (`en-gb-tutor-1`, `en-gb-tutor-14`, `fr-ca-tutor-1`) are in the catalog for neither model: they
-  keep the current one until one of them has answered on the lighter one.
+  in OpenRouter's catalog for both models, which list the same thirty. Five have answered on the lighter model:
+  `Orus`, `Aoede`, `Puck` and `Charon` on 2026-12-26 (the rounds above), `Kore` on 2026-10-14 and 2026-11-11
+  (`ai-capability-matrix.md`). `Sulafat` was never asked of it. It is the voice of `fr-fr-f-3` (French) and
+  `ht-f-1` (Haitian Creole) in calls, so a free reply of those two would ask it there; a refusal is healed by the
+  safety net, later than today's voice. (It also reads narration, which is stored and keeps the current model.)
+  The three regional names (`en-gb-tutor-1`, `en-gb-tutor-14`, `fr-ca-tutor-1`) are in the catalog for neither
+  model: they keep the current one until one of them has answered on the lighter one.
 - **In the Russian course** the two voices are `Orus` (male) and `Aoede` (female), and the game's suggested answer
-  is read by `Puck`. So the female voice of calls, 25 of the game's 45 residents (Olga and Valentina among them)
-  and every suggested answer would speak with a voice no test has heard on the lighter model. A refusal is healed
-  by the safety net; how they sound is not known.
+  is read by `Puck`. All three answered on the lighter model. How they sound beside the recorded lines of the same
+  character is for the owner's ear.
 - **History.** Until 2026-12-16 the registry's Gemini voices (`Kore`, `Charon`, `Aoede`) used this lighter model,
   and Russian was on another provider's voices. That day's commit `9fbfdd10` moved every voice to
   `google/gemini-3.8-flash-tts`; its reason is not written down.
@@ -191,9 +232,11 @@ Sent to the live API and answered on 2026-12-25, each as a stream:
 
 ## Open
 
-- The voices: the switch for live replies is built and not deployed (section above). Left before it is: the
-  owner's ear on a scripted line and a free reply of the same character side by side, then one paid try of each
-  other voice and of a longer line on the lighter model, since only `Orus` and one short line were tried.
+- The voices: the switch for live replies is built and not deployed (section above). Every voice of the Russian
+  course and of the game has answered on the lighter model, and a longer line was timed. Left before a deploy: the
+  owner's ear on the clips (the same line by both models, and the louder clips of the host "Google"). Still
+  untried on the lighter model: `Sulafat` (one French voice and the Haitian Creole female voice of calls). After a
+  deploy: a real call and a conversation in the game on the deployed Workers.
 - Transcription: nothing to change on these figures. A learner's own recording (compressed, with room noise) is
   still unmeasured.
 - Hints on GPT 6 Luna (0.87 s in one try, against 2.2–2.75 s on Haiku): a few more tries before changing the route.

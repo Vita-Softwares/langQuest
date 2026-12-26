@@ -9,7 +9,8 @@ const model = 'google/gemini-3.8-flash-tts';
 // The model of a resident's own reply or hint: the learner is waiting on it
 // and it is never stored. The same named voices on Google's lighter model. On
 // 2026-12-26 its clip of one line was whole after 0.96 to 1.22 s in four
-// tries, against 2.58 to 2.80 s for the model above, and cost a fifth less
+// tries, against 2.58 to 2.80 s for the model above, and cost a fifth less.
+// The three voices of the roles below answered on it that day
 // (docs/provider-matrix/reply-speed-2026-12-25.md).
 const live = 'google/gemini-3.8-flash-lite-tts';
 import city from './city.json' with { type: 'json' };
