@@ -198,7 +198,15 @@ void main() {
     await press(t, 'Réécouter Olga');
     expect(find.text(a.cue.ru), findsOneWidget);
     expect(find.text(a.errand!.label), findsOneWidget);
-    await press(t, 'J’y vais');
+    // Enter presses the main button, whatever it says, face to face too.
+    Future<void> enterKey() async {
+      await t.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      await frames(t);
+    }
+
+    expect(find.text('J’y vais'), findsOneWidget);
+    await enterKey();
     expect(shows('2/3'), findsOneWidget);
     world.player.pos = a.errand!.at!;
     await t.tap(find.byTooltip('Détails de la mission'));
@@ -206,10 +214,7 @@ void main() {
     await press(t, 'Y aller à pied');
     expect(says(a.errand!.label), findsOneWidget);
     expect(find.text('Réécouter Olga'), findsOneWidget);
-    // Enter presses the main button, whatever it says.
-    await t.sendKeyDownEvent(LogicalKeyboardKey.enter);
-    await t.sendKeyUpEvent(LogicalKeyboardKey.enter);
-    await frames(t);
+    await enterKey();
     expect(CityBook(app.read(learnerStoreProvider)).paused, {10: 2});
 
     // Back with Olga, who waits again, however long the player takes.
@@ -222,6 +227,8 @@ void main() {
     expect(says('Répondre à Olga'), findsOneWidget);
     await t.tap(main);
     await frames(t);
+    // An answer is expected: no key gives it in the player's place.
+    await enterKey();
     expect(find.text('Mot 1 sur 3'), findsOneWidget);
     final words = a.say.ru.split(' ');
     await t.tap(find.widgetWithText(FilledButton, words.first).last);
@@ -240,7 +247,8 @@ void main() {
     await frames(t);
     // Olga answers, then the mission closes: no extra « Terminer ».
     expect(find.text(a.reaction.ru), findsOneWidget);
-    await press(t, 'Continuer');
+    expect(find.text('Continuer'), findsOneWidget);
+    await enterKey();
     expect(find.text('Mission terminée'), findsOneWidget);
     expect(find.text('+${a.reward} ₽'), findsOneWidget);
     expect(CityBook(app.read(learnerStoreProvider)).done, {10});

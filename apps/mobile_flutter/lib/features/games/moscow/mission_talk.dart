@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -90,6 +91,7 @@ class MissionTalkState extends ConsumerState<MissionTalk> implements CloseUp {
   static const _small = TextStyle(fontSize: 14, color: Color(0xff544e6b), height: 1.33);
   final conversation = GlobalKey<StreetConversationState>();
   final progress = ValueNotifier<double>(0);
+  final keys = FocusNode(debugLabel: 'moscow-mission', skipTraversal: true);
   final picks = <int>[];
   StreamSubscription<double>? _meter, _timing;
   int _play = 0;
@@ -150,6 +152,20 @@ class MissionTalkState extends ConsumerState<MissionTalk> implements CloseUp {
     given = 0;
     _reveal();
     _autoplaySoon();
+    _listenToKeys();
+  }
+
+  // Enter presses the main button, as on the street. Only when there is one:
+  // at other times the keyboard belongs to whoever types an answer.
+  void _listenToKeys() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && _next != null && ModalRoute.isCurrentOf(context) != false) keys.requestFocus();
+  });
+
+  KeyEventResult _key(FocusNode node, KeyEvent event) {
+    final next = _next;
+    if (next == null || !keys.hasPrimaryFocus || event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.enter) return KeyEventResult.ignored;
+    next.$3();
+    return KeyEventResult.handled;
   }
 
   // After the frame: a conversation that has just been closed still stops
@@ -170,6 +186,7 @@ class MissionTalkState extends ConsumerState<MissionTalk> implements CloseUp {
   void dispose() {
     _silence();
     progress.dispose();
+    keys.dispose();
     super.dispose();
   }
 
@@ -271,6 +288,7 @@ class MissionTalkState extends ConsumerState<MissionTalk> implements CloseUp {
       message = text;
       this.amiss = amiss;
     });
+    _listenToKeys();
   }
 
   void _understood(bool right) {
@@ -400,12 +418,15 @@ class MissionTalkState extends ConsumerState<MissionTalk> implements CloseUp {
 
   List<Widget> _outcome() => [_cap('Vous avez dit'), PhraseModel(a.say.ru, script: widget.prefs.script, hear: () => unawaited(_say(a.say))), _note(a.say.fr)];
 
-  Widget? _action() => switch (_scene) {
-    _Scene.errand => PrimaryAction(LucideIcons.footprints, 'J’y vais', press: widget.leave),
-    _Scene.relay => PrimaryAction(LucideIcons.check, 'Compris', press: _asked),
-    _Scene.outcome => PrimaryAction(LucideIcons.arrowRight, 'Continuer', press: widget.close),
-    _ => null,
-  };
+  /// The one way on. Null while the player has something to answer.
+  (IconData, String, VoidCallback)? get _next => aloud != null
+      ? null
+      : switch (_scene) {
+          _Scene.errand => (LucideIcons.footprints, 'J’y vais', widget.leave),
+          _Scene.relay => (LucideIcons.check, 'Compris', _asked),
+          _Scene.outcome => (LucideIcons.arrowRight, 'Continuer', widget.close),
+          _ => null,
+        };
 
   @override
   Widget build(BuildContext context) {
@@ -431,92 +452,96 @@ class MissionTalkState extends ConsumerState<MissionTalk> implements CloseUp {
       );
     }
     final now = _scene;
-    final action = _action();
-    return LayoutBuilder(
-      builder: (context, box) {
-        final narrow = CloseUpPanel.width(box) < 340, short = CloseUpPanel.short(box);
-        final rows = switch (now) {
-          _Scene.listen => _listen(),
-          _Scene.errand => _errand(),
-          _Scene.relay => _relay(),
-          _Scene.puzzle => _puzzle(short),
-          _Scene.answer => _answer(short),
-          _Scene.outcome => _outcome(),
-        };
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            if (box.maxHeight > 228)
-              SpeechBubble(
-                world: widget.world,
-                person: widget.person,
-                line: cityPhrase(line.ru, line.fr),
-                translated: translated,
-                script: widget.prefs.script,
-                speaking: talking,
-                pending: waiting,
-                slow: slow,
-                progress: progress,
-                replay: () => unawaited(_say(line)),
-                slower: () => unawaited(_say(line, slowly: true)),
-              ),
-            CloseUpPanel(
-              box,
-              keyboard: widget.keyboard,
-              share: .5,
-              children: [
-                Flexible(
-                  child: Material(
-                    key: const ValueKey('moscow-mission'),
-                    color: const Color(0xfffefdfc),
-                    elevation: 5,
-                    borderRadius: BorderRadius.circular(21),
-                    clipBehavior: Clip.antiAlias,
-                    child: SingleChildScrollView(
-                      key: ValueKey((now, picks.length)),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (message case final text?) AnswerBand(_w(text), amiss: amiss),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                for (final (i, row) in rows.indexed) ...[if (i > 0) const SizedBox(height: 9), row],
-                              ],
+    final next = _next;
+    return Focus(
+      focusNode: keys,
+      onKeyEvent: _key,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final narrow = CloseUpPanel.width(box) < 340, short = CloseUpPanel.short(box);
+          final rows = switch (now) {
+            _Scene.listen => _listen(),
+            _Scene.errand => _errand(),
+            _Scene.relay => _relay(),
+            _Scene.puzzle => _puzzle(short),
+            _Scene.answer => _answer(short),
+            _Scene.outcome => _outcome(),
+          };
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              if (box.maxHeight > 228)
+                SpeechBubble(
+                  world: widget.world,
+                  person: widget.person,
+                  line: cityPhrase(line.ru, line.fr),
+                  translated: translated,
+                  script: widget.prefs.script,
+                  speaking: talking,
+                  pending: waiting,
+                  slow: slow,
+                  progress: progress,
+                  replay: () => unawaited(_say(line)),
+                  slower: () => unawaited(_say(line, slowly: true)),
+                ),
+              CloseUpPanel(
+                box,
+                keyboard: widget.keyboard,
+                share: .5,
+                children: [
+                  Flexible(
+                    child: Material(
+                      key: const ValueKey('moscow-mission'),
+                      color: const Color(0xfffefdfc),
+                      elevation: 5,
+                      borderRadius: BorderRadius.circular(21),
+                      clipBehavior: Clip.antiAlias,
+                      child: SingleChildScrollView(
+                        key: ValueKey((now, picks.length)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (message case final text?) AnswerBand(_w(text), amiss: amiss),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (final (i, row) in rows.indexed) ...[if (i > 0) const SizedBox(height: 9), row],
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                if (box.maxHeight > 325 && !widget.keyboard) ...[
-                  const SizedBox(height: 6),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 6,
-                    children: [
-                      CloseUpTool(LucideIcons.languages, translated ? 'Masquer' : 'Traduire', () {
-                        if (!translated && now == _Scene.listen) book.assisted = true;
-                        setState(() => translated = !translated);
-                      }, narrow: narrow),
-                      if (now == _Scene.puzzle && !hint && a.puzzle!.help.isNotEmpty)
-                        CloseUpTool(LucideIcons.lightbulb, 'Indice', () {
-                          book.assisted = true;
-                          setState(() => hint = true);
+                  if (box.maxHeight > 325 && !widget.keyboard) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 6,
+                      children: [
+                        CloseUpTool(LucideIcons.languages, translated ? 'Masquer' : 'Traduire', () {
+                          if (!translated && now == _Scene.listen) book.assisted = true;
+                          setState(() => translated = !translated);
                         }, narrow: narrow),
-                    ],
-                  ),
+                        if (now == _Scene.puzzle && !hint && a.puzzle!.help.isNotEmpty)
+                          CloseUpTool(LucideIcons.lightbulb, 'Indice', () {
+                            book.assisted = true;
+                            setState(() => hint = true);
+                          }, narrow: narrow),
+                      ],
+                    ),
+                  ],
+                  if (next case (final icon, final label, final press)) ...[const SizedBox(height: 7), PrimaryAction(icon, label, press: press)],
                 ],
-                if (action != null) ...[const SizedBox(height: 7), action],
-              ],
-            ),
-          ],
-        );
-      },
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
