@@ -12,7 +12,7 @@ table refreshes from `GET /api/v1/models`._
 | OpenRouter | all LLM text tasks, STT, TTS (single gateway, `packages/ai`) | yes | key valid, $50/month key budget |
 | Supabase | Postgres 17, Auth, RLS, RPC job queue (`packages/db`, `supabase/`) | yes | self-hosted on Infra Tayoo, instance `languest` (https://sb-languest.tayoo.app): migrations and curriculum seed applied 2026-11-10; local Docker for development |
 | Cloudflare Workers | `apps/api` Hono Worker `langquest-api` | yes | account OK, `workers.dev` subdomain `langquest-nsh`; free plan |
-| Cloudflare R2 | master/derived/public media, manifests, TTS cache | yes for media | **not enabled** (`10042`) |
+| Cloudflare R2 | master/derived/public media, manifests, TTS cache (media buckets); generated course audio (bucket `langquest-course-audio`) | yes for media | **not enabled** (`10042`). Added 2026-12-27: enabled since; the course-audio bucket exists (provisioned 2026-12-14) and the media buckets `langquest-media` and `langquest-public` are not created (`../evidence/hosted-state-2026-12-27.md`) |
 | Cloudflare Queues | optional job wake-up signal (`JOBS_BACKEND=cloudflare_queues`) | no | not created (needs Workers Paid) |
 | Cloudflare KV | optional cross-isolate rate-limit + idempotency store | no | not created (in-memory fallback) |
 | Azure Speech | optional acoustic pronunciation assessor (ADR-006) | no | no credentials |
@@ -63,8 +63,12 @@ table refreshes from `GET /api/v1/models`._
 
 - **Setup (hosted):** self-hosted Supabase on Infra Tayoo (https://ops.tayoo.app), instance `languest`, never Supabase
   cloud. `infra-tayoo link` → `pnpm db:migrate` (`infra-tayoo db push`; migration 080 seeds the catalog) →
-  `seed-curriculum -- --apply` → insert the first `super_admin` into `public.user_roles` with the service role →
-  `pnpm db:types`. Local: `pnpm supabase start` (`../runbooks/database.md`).
+  `seed-curriculum -- --apply` → the first `super_admin` in `public.user_roles` → `pnpm db:types`. Local:
+  `pnpm supabase start` (`../runbooks/database.md`). On `languest` the first-admin step is done: read 2026-12-27, the
+  instance has one `super_admin`, granted 2026-12-13, and migrations 000–173 are applied
+  (`../evidence/hosted-state-2026-12-27.md`). Until that day this step read "insert the first `super_admin` into
+  `public.user_roles` with the service role"; for a new instance use `infra/bootstrap-studio-owner.sql`
+  (`../runbooks/studio-release.md`).
 - **Secrets:** `SUPABASE_URL`, `SUPABASE_ANON_KEY` (public), `SUPABASE_SERVICE_ROLE_KEY` (server only),
   `SUPABASE_JWT_SECRET` (legacy HS256 only; hosted ES256 projects use JWKS), CLI-only `INFRA_TAYOO_URL`,
   `INFRA_TAYOO_KEY` (secret).
@@ -93,6 +97,13 @@ table refreshes from `GET /api/v1/models`._
   `R2_SECRET_ACCESS_KEY`; jobs/`.env`: `R2_ENDPOINT=https://<account>.r2.cloudflarestorage.com`, `R2_ACCESS_KEY_ID`,
   `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BUCKET` → optionally uncomment `[[r2_buckets]] binding = "MEDIA"` in
   `wrangler.toml` for worker-proxied streaming and the TTS cache → set bucket CORS to expose `ETag` for browser multipart.
+  Added 2026-12-27: the first step is done, R2 is enabled on the account; the steps from "create buckets" on are still
+  to do and are what blocker B-R2 now stands for (`../evidence/hosted-state-2026-12-27.md`). Creating the buckets still
+  needs the owner's confirmation (`../HANDOFF.md` §4).
+- **Course audio (added 2026-12-27):** a separate private bucket, `langquest-course-audio`, bound to the Worker as
+  `COURSE_AUDIO` and provisioned on 2026-12-14 (`../runbooks/provisioning.md`). It holds generated course audio only,
+  takes no learner upload and needs none of the `R2_*` secrets above (`apps/api/src/services/course-audio.ts`,
+  `../runbooks/studio-release.md`).
 - **Read in code:** `apps/api/src/services/r2.ts` (aws4fetch presigning, multipart), `apps/api/src/routes/media-proxy.ts`
   (HMAC-token streams, `Range`), `apps/jobs/src/r2.ts` (`@aws-sdk/client-s3`; `LocalFsObjectStore` dev fallback),
   `packages/media/src/keys.ts` (object-key scheme `master/ derived/ public/`, enforced by `object_key_scope()` in SQL).
@@ -102,6 +113,10 @@ table refreshes from `GET /api/v1/models`._
   storage/operations from refreshable inputs; a transcode writes ~5 derived objects per master.
 - **Measured:** $0 — **R2 is not enabled**, so presigned playback, multipart uploads, prefix imports and the TTS cache were
   exercised only through fakes (`cross-package-gaps.md`). Every such endpoint returns `capability_unsupported` until then.
+  Added 2026-12-27: that was the state of 2026-10-14. R2 is enabled since and the course-audio bucket is in use, but the
+  media buckets are not created, so these endpoints still return `capability_unsupported`
+  (`../evidence/hosted-state-2026-12-27.md`). What the course-audio bucket costs was not measured: no bill and no bucket
+  content were read.
 
 ### 2.5 Cloudflare Queues and KV (optional)
 
@@ -233,7 +248,9 @@ The voice: $0.000028 before, $0.0006 to $0.0008 now.
 ## 4. Honest gaps
 
 - No invoice import / reconciliation exists (`reconciliation.invoicedUsd` is always `null`); R2 operation counts are not
-  aggregated (`r2Operations: 0`) because R2 is not enabled.
+  aggregated (`r2Operations: 0`) because R2 is not enabled. Added 2026-12-27: R2 is enabled since and the course-audio
+  bucket is read and written, but the count is still a fixed `0` in `apps/api/src/routes/admin/analytics.ts`, so the
+  operations of that bucket are not in the cost view either.
 - Azure, R2, Queues, hosted Supabase, Resend SMTP, PostHog and Sentry have **no measured cost** because they were not
   exercised; the figures above are vendor list prices from the dates stated.
 - The `benchmark_model` job runs in `apps/jobs` (`apps/jobs/src/handlers/benchmark-model.ts`) on the fixed `core-v1` sample

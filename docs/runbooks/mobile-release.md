@@ -111,7 +111,9 @@ produced; native modules cannot run in Expo Go or on web):
 - Background playback on both platforms (iOS `UIBackgroundModes`, Android foreground media service) and sleep timer.
 - Rate change with pitch correction, slow 0.75/0.85 renditions, A/B loop, chapter play queue.
 - Download a lesson, listen in **airplane mode**, resume on another device with minimal position loss.
-- Expired signed-media URL mid-stream → renewal → resume (needs R2, which is not enabled).
+- Expired signed-media URL mid-stream → renewal → resume (needs the R2 media bucket and its `R2_*` secrets, blocker
+  B-R2). Until 2026-12-27 this item read "needs R2, which is not enabled"; read that day, R2 is enabled on the account
+  and the media buckets are not created (`docs/evidence/hosted-state-2026-12-27.md`).
 - Microphone permission prompt, `expo-audio` recorder metering (hands-free VAD), push-to-talk, recording retention choice.
 - `expo-sqlite` native store, `expo-secure-store` session persistence, I18nManager RTL restart for Arabic/Hebrew UI.
 - Notifications permission and quiet hours; OAuth round-trip through `expo-web-browser`.

@@ -58,10 +58,13 @@ instruction-language substitution; per-course capability disclaimer before enrol
 
 ## External blockers (owner actions)
 
-See `docs/runbooks/provisioning.md`: Cloudflare R2 is not enabled (media uploads, playback, downloads stay hidden), a hosted
-Supabase runs self-hosted on Infra Tayoo (instance `languest`: migrations and curriculum seed applied; the first admin is still to do,
-`docs/runbooks/database.md` §6), Azure Speech credentials are optional for phoneme
-scoring on supported locales, and every language track needs native-speaker review before its content can leave draft state.
+See `docs/runbooks/provisioning.md`. On Cloudflare R2 the media buckets `langquest-media` and `langquest-public` are not
+created, so media uploads, playback and downloads stay hidden. R2 itself is enabled and holds the private course-audio bucket
+`langquest-course-audio` (generated course audio only, no learner upload). Supabase runs self-hosted on Infra Tayoo (instance
+`languest`): migrations 000–173 are applied and the first admin is in place (one `super_admin`, granted 2026-12-13); the
+curriculum seed was applied on 2026-11-10. The R2 buckets, the migrations and the role were read on 2026-12-27
+(`docs/evidence/hosted-state-2026-12-27.md`). Azure Speech credentials are optional for phoneme scoring on supported
+locales, and every language track needs native-speaker review before its content can leave draft state.
 
 ## Documentation map
 
