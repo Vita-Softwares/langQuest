@@ -88,9 +88,12 @@ What you can do:
   (`packages/media/src/uploads.ts` decisions `new_blob | link_existing_blob | reuse_asset | blocked`).
 - ID3 preview (`music-metadata`) per file before you commit.
 
-Honest state: until R2 is enabled on the Cloudflare account, `initiate` answers `capability_unsupported` and the queue stops
-at "Initiating" with that message; the full browser → R2 path is verified only against the in-memory fake server in
-`engine.test.ts` (`docs/reference/cross-package-gaps.md`).
+Honest state: until the media bucket `langquest-media` and its `R2_*` secrets exist (blocker B-R2), `initiate` answers
+`capability_unsupported` and the queue stops at "Initiating" with that message; the full browser → R2 path is verified only
+against the in-memory fake server in `engine.test.ts` (`docs/reference/cross-package-gaps.md`). Until 2026-12-27 this
+paragraph began "until R2 is enabled on the Cloudflare account". Read that day, R2 is enabled and holds the course-audio
+bucket `langquest-course-audio`, which takes no uploads; the media buckets are not created
+(`docs/evidence/hosted-state-2026-12-27.md`).
 
 ## 4. Library (`/library`, `/library/[id]`) — bulk labelling (§7.3)
 
@@ -360,8 +363,15 @@ action, entity and date.
 |---|---|---|
 | Login, catalog, lists and detail pages, audit log | ✓ (local Docker stack) | — |
 | Coverage editor, speakers, collections/chapters/lessons structure, rights records, decisions, transcript editing (text), job retry, rollback, users / roles, bulk label, CSV import, lesson patch, publish/unpublish, content generate, model config + drafts + smoke tests, benchmarks, test harness, analytics, attributions report | ✓ when `pnpm dev:api` runs against the local stack | API reachable (AI features also need `OPENROUTER_API_KEY` on the API) |
-| Upload queue past "Initiating", asset preview/playback, transcript audio playback, prefix imports, TTS cache | ✗ — `capability_unsupported` | **Cloudflare R2** enabled + `R2_*` secrets (`infra/cloudflare/README.md`) |
-| Shared staff accounts, production data | local only | **Hosted Supabase** project (`provisioning.md`) |
+| Upload queue past "Initiating", asset preview/playback, transcript audio playback, prefix imports, the stored copy of the test harness's TTS cache (§13) | ✗ — `capability_unsupported` | The **R2 media buckets** `langquest-media` and `langquest-public` + `R2_*` secrets (`infra/cloudflare/README.md`); blocker B-R2 |
+| Shared staff accounts, production data | local only | **Hosted Supabase**: the Infra Tayoo instance `languest` (`provisioning.md`), which has its owner (`super_admin`) role; build the CMS against it (`studio-release.md`) |
 | Queue-driven wake-ups | polling works | Cloudflare Queues (Workers Paid) — optional |
 | Numeric pronunciation in the test harness / learner app | reference comparison only | `AZURE_SPEECH_KEY/REGION` (ADR-006) |
 | Playwright e2e | specs exist | `pnpm exec playwright install` + `ADMIN_E2E_*` accounts |
+
+The two rows on R2 and on the hosted project were brought in line on 2026-12-27 with what was read that day
+(`docs/evidence/hosted-state-2026-12-27.md`). Until then the first asked for "**Cloudflare R2** enabled" and the second
+for a "**Hosted Supabase** project". R2 is enabled on the account, but its LangQuest bucket is `langquest-course-audio`
+(binding `COURSE_AUDIO`), which holds generated lesson speech for learners and takes no upload (`studio-release.md`,
+"Permanent lesson audio"); the media buckets are not created. The instance has one `super_admin`, granted 2026-12-13, so
+further roles are granted in §18 and no first admin has to be inserted.

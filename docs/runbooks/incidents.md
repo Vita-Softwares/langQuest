@@ -14,6 +14,12 @@ missing is listed as a gap in §9; nothing is invented here.
 set. Supabase runs only locally (blocker B-SUPABASE), and R2 is not enabled (B-R2). These runbooks are written for
 the hosted setup in `docs/runbooks/provisioning.md`. Where a step differs locally, the difference is noted.
 
+**Added 2026-12-27.** The paragraph above is the state of 2026-10-20 and is kept as written. Since then the Worker has
+its secrets and Supabase is hosted on the Infra Tayoo instance `languest` (2026-11-10, `docs/HANDOFF.md` §8). R2 is
+enabled and holds the private course-audio bucket `langquest-course-audio`; the media buckets `langquest-media` and
+`langquest-public` are not created, and B-R2 now means those two (read 2026-12-27,
+`docs/evidence/hosted-state-2026-12-27.md`). §7 was brought in line that day.
+
 ## 0. Rules that hold during every incident
 
 1. **Learners never pay, and degradation is never a tier.** No paywall, credit meter, "premium" fallback or
@@ -278,8 +284,16 @@ Covers a leaked secret, a cross-account read (an RLS or route bug), or learner d
 
 ## 7. R2 unavailable
 
-R2 is **not enabled** today (B-R2). That is the steady state, and the app is built for it: media capabilities are
-false, so audio-library features are disclosed at enrollment and hidden after it (CONVENTIONS §8).
+State on 2026-12-27 (`docs/evidence/hosted-state-2026-12-27.md`; until that day this section opened with "R2 is **not
+enabled** today"): R2 is enabled on the account, and two stores have to be told apart.
+
+- **Media store: not set up (B-R2).** The buckets `langquest-media` and `langquest-public` are not created and the
+  `MEDIA` binding is commented out. That is the steady state, and the app is built for it: media capabilities are
+  false, so audio-library features are disclosed at enrollment and hidden after it (CONVENTIONS §8). §7.1 to §7.4
+  are about this store.
+- **Course audio: in use.** The private bucket `langquest-course-audio` (binding `COURSE_AUDIO`; generated course
+  audio only, no learner upload) is read and written by the API and by the Balade à Moscou game Worker. `/healthz`
+  says nothing about it; §7.5 covers it.
 
 ### 7.1 Detection
 
@@ -288,7 +302,7 @@ false, so audio-library features are disclosed at enrollment and hidden after it
   `R2_UNAVAILABLE_MESSAGE` (playback URL, download pack, uploads, imports, visual assets).
   Sources: `apps/api/src/routes/media-proxy.ts`, `routes/audio/index.ts`, `routes/admin/{uploads,imports,visual-assets}.ts`,
   `services/r2.ts`.
-- With R2 enabled but failing: `http.unhandled` or `http.problem` on media routes, and failed `transcode` or
+- With the media store set up but failing: `http.unhandled` or `http.problem` on media routes, and failed `transcode` or
   `transcribe` jobs (`processing_jobs.failure_code`).
 
 ### 7.2 First 15 minutes
@@ -308,9 +322,24 @@ false, so audio-library features are disclosed at enrollment and hidden after it
 
 ### 7.4 Communication and follow-up
 
-- **Learners:** the existing error copy. While R2 stays disabled, nothing is announced, because the features are
-  simply not shown.
-- **Follow-up:** enabling R2 is an owner decision (payment method); see the deploy order in `provisioning.md`.
+- **Learners:** the existing error copy. While the media store is not set up, nothing is announced, because the
+  features are simply not shown.
+- **Follow-up:** creating the media buckets is an owner decision: R2 itself is already enabled (2026-12-27), but
+  storage and operations are billed past the free allowance. See the deploy order in `provisioning.md`.
+
+### 7.5 Course-audio bucket unavailable (added 2026-12-27)
+
+- **Detection:** `tts.course_audio_read_failed` and `tts.course_audio_write_failed` in the logs of `langquest-api`
+  (`apps/api/src/services/course-audio.ts`; `docs/runbooks/studio-release.md`, "Permanent lesson audio"). The game
+  Worker answers 503 with `X-Voice-Error: storage` (`apps/api/moscow-pilot/speech.mjs`).
+- **What learners keep:** on the API a lesson line is still spoken, from the edge copy where one exists, otherwise by
+  a new synthesis whose clip is kept on the edge (seven days) and written to the bucket at a later read. The game
+  Worker answers 503 for a shared line while the bucket cannot be read: a read error never starts a paid request
+  there.
+- **Cost:** each new synthesis during the outage is a paid voice request that the bucket would have saved. Watch the
+  task `speech_synthesis` in the ledger query of §2.1 and treat a long outage as a cost incident.
+- **Do not** point `COURSE_AUDIO` at another bucket and do not add expiration rules under `clips/`: the binding and
+  the prefix are what keep a clip from being paid twice (`docs/runbooks/studio-release.md`).
 
 ## 8. Supabase down
 

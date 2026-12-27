@@ -58,7 +58,7 @@ from `src/queue/cloudflare-queues.ts` exports a `queue()` handler; it acknowledg
 |---|---|---|
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | — | **Server only.** Queue RPCs are service-role only. Local stack: `pnpm supabase status -o json`. |
 | `OPENROUTER_API_KEY` (+`OPENROUTER_BASE_URL`) | — | Needed by transcribe / translate / infer_metadata / generate_content. Missing → those jobs fail `provider_unavailable` and retry later. |
-| `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (+`R2_PUBLIC_BUCKET`) | — | S3 endpoint `https://<account>.r2.cloudflarestorage.com`. Until R2 is enabled the runner falls back to the **dev-only** `LocalFsObjectStore`. |
+| `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (+`R2_PUBLIC_BUCKET`) | — | S3 endpoint `https://<account>.r2.cloudflarestorage.com`. Until these are set the runner falls back to the **dev-only** `LocalFsObjectStore`. They belong to the media buckets (`langquest-media`, `langquest-public`; blocker B-R2), not to the course-audio bucket, which the runner does not use. Until 2026-12-27 this note read "Until R2 is enabled"; read that day, R2 is enabled on the account and the media buckets are not created (`docs/evidence/hosted-state-2026-12-27.md`). |
 | `OBJECT_STORE` | auto | `r2` or `local`; `LOCAL_OBJECT_STORE_DIR` sets the local root. Never use `local` in production. |
 | `JOBS_BACKEND` | `postgres` | or `cloudflare_queues`. |
 | `JOBS_WORKER_ID` | `host-pid` | Shows in `processing_jobs.locked_by`. |

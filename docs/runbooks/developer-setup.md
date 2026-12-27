@@ -248,9 +248,10 @@ pnpm --filter @langquest/jobs run-once -- --type transcode --asset <uuid>
 ```
 
 Needs `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (queue RPCs are service-role only), `OPENROUTER_API_KEY` for
-transcribe/translate/infer/generate, ffmpeg on `PATH`. Until R2 is enabled the runner falls back to the **dev-only**
-`LocalFsObjectStore` (`OBJECT_STORE=local`, `LOCAL_OBJECT_STORE_DIR`) and logs a warning. Everything else — job types, cron
-mode, Queues backend, cost ceilings — is in `jobs.md`.
+transcribe/translate/infer/generate, ffmpeg on `PATH`. Until the media bucket and its `R2_*` values exist (`jobs.md` §2) the
+runner falls back to the **dev-only** `LocalFsObjectStore` (`OBJECT_STORE=local`, `LOCAL_OBJECT_STORE_DIR`) and logs a
+warning. On 2026-12-27 R2 is enabled on the account but the media buckets are not created (§13). Everything else — job types,
+cron mode, Queues backend, cost ceilings — is in `jobs.md`.
 
 ## 9. Data / ops scripts (`scripts`)
 
@@ -272,7 +273,11 @@ Three jobs on push to `main` and on every pull request (`concurrency: ci-${ref}`
 Not in CI (by design): Playwright e2e, live provider tests, mobile native builds, the load run (`tests/load`, documented as
 "never run in CI").
 
-## 11. Deploy order (once R2 exists; Supabase is the Infra Tayoo `languest` instance)
+## 11. Deploy order (Supabase is the Infra Tayoo `languest` instance)
+
+Until 2026-12-27 this heading read "once R2 exists". The deploy does not wait for R2: it is enabled and holds the course-audio
+bucket that the API binds as `COURSE_AUDIO` (`provisioning.md`). Only uploads, playback URLs and downloads wait, for the media
+buckets (§13).
 
 See `provisioning.md` "Deploy order": `pnpm db:migrate` (= `infra-tayoo db push`) + `seed-curriculum -- --apply` → `wrangler secret put …`
 and `npx wrangler deploy --env production` from `apps/api` → admin on any Node host with the three `NEXT_PUBLIC_*` values →
@@ -291,8 +296,9 @@ and `npx wrangler deploy --env production` from `apps/api` → admin on any Node
 - **`Admin env is incomplete: …`** — copy `apps/admin/.env.example` to `apps/admin/.env.local` and fill the three values.
 - **API returns `unauthenticated` for a valid local token** — `SUPABASE_JWT_SECRET` in `.dev.vars` must equal the local stack's
   `JWT_SECRET` (`pnpm supabase status -o json`); hosted projects signing ES256 need no secret (JWKS).
-- **`capability_unsupported` on playback/upload URLs** — expected until R2 is enabled and `R2_ACCOUNT_ID`,
-  `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` are set (`infra/cloudflare/README.md`).
+- **`capability_unsupported` on playback/upload URLs** — expected until the media buckets exist and `R2_ACCOUNT_ID`,
+  `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` are set (`infra/cloudflare/README.md`). On 2026-12-27 they do not exist (§13); the
+  course-audio bucket does not serve these URLs.
 - **Jobs fail with `provider_unavailable`** — `OPENROUTER_API_KEY` missing in the runner's environment; they retry later.
 - **`pnpm install` lockfile conflict** — run it once from the repo root and retry once (CONVENTIONS §1); `--lockfile-only`
   was used to sync workspace symlinks during the build.
@@ -305,8 +311,8 @@ and `npx wrangler deploy --env production` from `apps/api` → admin on any Node
 
 | Blocked | Why | Owner action |
 |---|---|---|
-| Hosted first admin | the Infra Tayoo instance `languest` has the schema and curriculum but no `super_admin` yet | sign up the owner account, then insert the first `super_admin` with the service-role key (`infra-tayoo keys --secret`, `database.md` §6) |
-| Cloudflare R2 | not enabled on the account (`10042`) | enable R2 (payment method), create `langquest-media` + `langquest-public`, create an R2 API token, set Worker secrets |
+| Hosted first admin | no longer blocked: the Infra Tayoo instance `languest` has one `super_admin`, granted 2026-12-13 (read 2026-12-27, `../evidence/hosted-state-2026-12-27.md`). Until 2026-12-27 this row said it had none yet | none for the first admin. Later roles are granted from the CMS role editor; `infra/bootstrap-studio-owner.sql` is for a new project (`studio-release.md`) |
+| Cloudflare R2 media buckets | R2 is enabled on the account and holds the private course-audio bucket `langquest-course-audio`, but `langquest-media` and `langquest-public` are not created (read 2026-12-27, same file). On 2026-10-14 R2 was not enabled (`10042`), which is what this row said until 2026-12-27 | create `langquest-media` + `langquest-public`, create an R2 API token, set Worker secrets. They are billed past the free allowance: get the owner's confirmation first (`../HANDOFF.md` §4) |
 | Cloudflare Queues | Workers Paid plan | optional; keep `JOBS_BACKEND=postgres` |
 | Azure Speech | no credentials | optional; only tracks on the 33-locale list get numeric pronunciation scores (ADR-006) |
 | Native device QA | needs a development build + devices | `mobile-release.md` §6 |

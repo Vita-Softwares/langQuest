@@ -15,7 +15,7 @@ base URL, nothing else (spec §4.3, §11).
 | `OPENROUTER_API_KEY` | yes for AI | OpenRouter key (text, STT, TTS). Keep the key budget set in the OpenRouter dashboard |
 | `AI_SESSION_TICKET_SECRET` | recommended | HMAC secret (≥ 16 chars) for short-lived conversation tickets and worker-proxied media tokens |
 | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` | no | Acoustic pronunciation assessor for the locales it documents; without it the API reports reference-comparison (no numeric scores) |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | no (until R2 is enabled) | S3-compatible presigning for playback/download URLs and multipart uploads |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | no (until the media buckets exist) | S3-compatible presigning for playback/download URLs and multipart uploads. They go with the media buckets `langquest-media` and `langquest-public`; the `COURSE_AUDIO` binding does not use them. Until 2026-12-27 the middle column read "no (until R2 is enabled)"; read that day, R2 is enabled on the account and the media buckets are not created ([note](../../docs/evidence/hosted-state-2026-12-27.md)) |
 | `MEDIA_STREAM_SECRET` | no | Separate HMAC secret for worker-proxied streams (defaults to `AI_SESSION_TICKET_SECRET`) |
 | `TESTER_PASSCODE` | no (while testing) | The shared passcode that opens the learner app for testers (`POST /v1/tester/unlock`: a right one makes a tester account for the device; three wrong ones per client lock it for 8 hours). Unset, the route answers `capability_unsupported` and the app says testing is closed. Never in the repository: it is public |
 

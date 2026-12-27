@@ -1,20 +1,21 @@
 # Provisioning runbook — what is live, what needs an owner action
 
-_Last verified 2026-10-14 against the credentials supplied with the build brief._
+_Last verified 2026-10-14 against the credentials supplied with the build brief. Rows changed since carry their own
+date. The Cloudflare R2 and Supabase rows were last read on 2026-12-27 (`docs/evidence/hosted-state-2026-12-27.md`)._
 
 | Provider | State found | Action needed (owner) | Cost note |
 |---|---|---|---|
 | **OpenRouter** | Key valid, $50/month key budget, 462 models incl. 26 STT + 35 TTS | none | pay-per-use; spend dashboard in admin |
 | **Cloudflare account** | Global API key works (`wrangler whoami` OK); account id `b3db6259fa4bcfd65fa7c16d348ffcb3`; workers.dev subdomain `langquest-nsh` created by the build | Prefer a **scoped API token** (Workers Scripts:Edit, R2:Edit, Queues:Edit) for CI instead of the Global key | Workers free plan OK for the API |
-| **Cloudflare R2** | Private `langquest-course-audio` provisioned for generated course clips on 2026-12-14 | Keep the `COURSE_AUDIO` Worker binding. General uploads and recordings use separate storage. | R2 storage and operations apply |
+| **Cloudflare R2** | Private `langquest-course-audio` provisioned for generated course clips on 2026-12-14. Read 2026-12-27: R2 is enabled, that bucket is on the account, and the media buckets `langquest-media` and `langquest-public` are not created | Keep the `COURSE_AUDIO` Worker binding. General uploads and recordings use separate storage: the two media buckets and their `R2_*` secrets (`infra/cloudflare/README.md`), which are still to create (blocker B-R2) and need the owner's confirmation because they are billed past the free allowance. | R2 storage and operations apply |
 | **Cloudflare Queues** | Endpoint reachable, none created | Optional. Requires Workers Paid ($5/mo). Default job backend is Postgres polling (`JOBS_BACKEND=postgres`) | optional cost |
-| **Supabase** | Self-hosted on Infra Tayoo, instance `languest` (https://sb-languest.tayoo.app), checked 2026-11-10: running, migrations 000–161 applied, RLS on all 78 public tables, catalog and curriculum seeded (4 published flagship draft chapters). Driven by the `infra-tayoo` CLI with `INFRA_TAYOO_URL`/`INFRA_TAYOO_KEY` in `.env` (`database.md` §6). Supabase cloud is not used: the free-project limit no longer matters | Insert the first `super_admin` once the owner account has signed up (`database.md` §6). Re-run `seed-curriculum -- --apply` after curriculum changes (needs a key with `keys:secret`). Local Docker stack (`pnpm supabase start`) stays available for development | Infra Tayoo instance |
+| **Supabase** | Self-hosted on Infra Tayoo, instance `languest` (https://sb-languest.tayoo.app), checked 2026-11-10: running, migrations 000–161 applied, RLS on all 78 public tables, catalog and curriculum seeded (4 published flagship draft chapters). Read 2026-12-27: migrations 000–173 applied (every file in `supabase/migrations`) and one `super_admin` in `public.user_roles`, granted 2026-12-13. Driven by the `infra-tayoo` CLI with `INFRA_TAYOO_URL`/`INFRA_TAYOO_KEY` in `.env` (`database.md` §6). Supabase cloud is not used: the free-project limit no longer matters | None for the first admin: it is in place (until 2026-12-27 this cell said to insert it once the owner account had signed up). Grant later roles from the CMS role editor (`studio-release.md`). Re-run `seed-curriculum -- --apply` after curriculum changes (needs a key with `keys:secret`). Local Docker stack (`pnpm supabase start`) stays available for development | Infra Tayoo instance |
 | **Resend** | Key valid, domain `alexhonore.com` verified | Optional: configure Supabase Auth SMTP to use Resend for branded emails | free tier |
 | **Azure Speech (pronunciation)** | no credentials | Optional for phoneme-level scoring on supported locales; set `AZURE_SPEECH_KEY/REGION` | pay-per-use |
 | **Gemini / AWS / Twilio / VOIP.ms / n8n / Hostinger** | credentials present but not required by the spec | unused by LangQuest; keep out of the app | — |
 
 ## Deploy order for the Infra Tayoo `languest` instance
-1. `pnpm db:migrate` (`infra-tayoo db push`: migrations + catalog seed; done up to 161), then `seed-curriculum -- --apply` (done 2026-11-10; `database.md` §6). `infra-tayoo keys` prints `SUPABASE_URL` and the anon key for the steps below.
+1. `pnpm db:migrate` (`infra-tayoo db push`: migrations + catalog seed; applied up to 173 when read on 2026-12-27, up to 161 on 2026-11-10), then `seed-curriculum -- --apply` (done 2026-11-10; `database.md` §6). `infra-tayoo keys` prints `SUPABASE_URL` and the anon key for the steps below.
 2. `cd apps/api && npx wrangler secret put SUPABASE_URL …` for every secret in `apps/api/wrangler.toml` `[vars]`/secrets list; `npx wrangler deploy`.
 3. Follow the [Studio release guide](studio-release.md) for the live `/admin` Worker. The full editorial CMS has a separate Node build.
 4. `cd apps/mobile && eas build` with `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_API_BASE_URL`.
