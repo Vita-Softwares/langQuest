@@ -235,12 +235,12 @@ export function district(scene, mat, shadow, zone = 1) {
         c.fillStyle = '#ffe078';
         c.fillText(sign('КАФЕ'), 320, 114, 610);
       });
-      const sign = new T.Mesh(
+      const front = new T.Mesh(
         new T.PlaneGeometry(2.69, 0.56),
         new T.MeshBasicMaterial({ map: tex, alphaTest: 0.25 }),
       );
-      sign.position.set(cols === 3 ? 1.94 : 0, 3.429, 0.326);
-      base.add(sign);
+      front.position.set(cols === 3 ? 1.94 : 0, 3.429, 0.326);
+      base.add(front);
     }
     s.create(base);
     facades.push(base);

@@ -674,20 +674,36 @@ void main() {
 
   test('every mission can be spoken one word at a time without skipping or losing a step', () {
     for (final a in adventures) {
-      final d = StreetDialogue(a.who, russian, practice: cityPhrase(a.ru, a.fr), level: 1);
+      final d = StreetDialogue(a.who, russian, practice: cityPhrase(a.say.ru, a.say.fr), cue: cityPhrase(a.cue.ru, a.cue.fr), level: 1);
       // A preposition without a vowel (« в », « с », « к ») stays with the
       // word it leads: nobody says it alone.
-      final words = missionWords(a.ru);
-      expect(words.join(' '), a.ru.split(' ').where((s) => spokenWords(s).isNotEmpty).join(' '));
+      final words = missionWords(a.say.ru);
+      expect(words.join(' '), a.say.ru.split(' ').where((s) => spokenWords(s).isNotEmpty).join(' '));
+      // The sentence on screen, in colour word by word, is the whole of it.
+      final shown = phraseSteps(a.say.ru);
+      expect(shown.map((s) => s.$1).join(' '), a.say.ru);
+      for (final (i, word) in words.indexed) {
+        expect(
+          [
+            for (final (token, step) in shown)
+              if (step == i && spokenWords(token).isNotEmpty) token,
+          ].join(' '),
+          word,
+          reason: a.say.ru,
+        );
+      }
       for (final s in words) {
-        expect(spokenWords(s), matches(RegExp('[аеёиоуыэюя]')), reason: a.ru);
+        expect(spokenWords(s), matches(RegExp('[аеёиоуыэюя]')), reason: a.say.ru);
         expect(d.exchange.finished, isFalse);
         expect(d.exchange.replies.single.phrase.ru, s);
+        expect(d.exchange.line.ru, a.cue.ru);
         expect(d.respond('wrong answer', level: 1), isFalse);
         expect(d.exchange.replies.single.phrase.ru, s);
-        expect(d.respond(s, level: 1), isTrue, reason: a.ru);
+        expect(d.respond(s, level: 1), isTrue, reason: a.say.ru);
       }
       expect(d.exchange.finished, isTrue);
+      // Never the sentence just said back to the player.
+      expect(d.exchange.line.ru, a.cue.ru);
     }
   });
 

@@ -341,10 +341,10 @@ extension _Commerce on _Journal {
       ),
     if (b.done.isNotEmpty) title('Derniers acquis', size: 18),
     for (final id in b.done.toList().reversed.take(12))
-      line(adventures[id - 1].correct, Icons.done_all, () {
+      line(adventures[id - 1].say.fr, Icons.done_all, () {
         selected = adventures[id - 1];
         open(Panel.review);
-      }, sub: '${adventures[id - 1].ru}\n${b.mastery(id)}'),
+      }, sub: '${adventures[id - 1].say.ru}\n${b.mastery(id)}'),
   ];
 }
 

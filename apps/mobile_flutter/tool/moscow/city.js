@@ -1,9 +1,10 @@
 import * as T from 'three';
 import { buildApartment, entrance } from './apartment.js';
 import { district } from './district.js';
-import { group, canvasMap, Shapes, disposeGeometry, writeSigns } from './shapes.js';
+import { group, canvasMap, Shapes, writeSigns } from './shapes.js';
 import { historic, riverside, panel, fitting } from './landmarks.js';
 import { badge } from './pins.js';
+import { buildThing, clearThing } from './things.js';
 const navy = 0x213053,
   cream = 0xffedbf,
   red = 0xd53635,
@@ -414,44 +415,7 @@ export function buildCity(scene, mat, shadow, sun, white, rim, state) {
   white.intensity = night ? 1.72 : 2.02;
   // Changing an objective only swaps a small prop. Keep the neighborhood,
   // shadow map, residents and materials in place for the whole walk.
-  let treasure, lastItem;
-  function buildProp(item) {
-    const treasure = group(root),
-      a = new Shapes(mat);
-    if (item === 'parapluie bleu') {
-      a.tube(blue, 0, 0.658, 0, 0.2, 0.047, 0.97);
-      a.rod(wood, [0, 0, 0], [0, 1.28, 0], 0.036);
-      a.ring(wood, 0.09, 1.27, 0, 0.09, 0.127, 0.028);
-    } else if (item === 'ballon rouge') a.oval(red, 0, 0.282, 0, 0.284, 0.284, 0.284);
-    else if (item === 'photo') {
-      a.round(cream, 0, 0.45, 0, 0.83, 0.78, 0.069);
-      a.box(blue, 0, 0.48, 0, 0.724, 0.56, 0.084);
-      for (let j = 0; j < 5; j++) {
-        const t = (j * 2 * Math.PI) / 5;
-        a.rod(
-          cream,
-          [0, 0.48, 0.054],
-          [0.19 * Math.sin(t), 0.48 + 0.19 * Math.cos(t), 0.054],
-          0.041,
-        );
-      }
-    } else if (item === 'clé') {
-      a.ring(gold, 0, 0.68, 0, 0.163, 0.163, 0.044);
-      a.rod(gold, [0, 0.51, 0], [0, 0.11, 0], 0.04);
-      a.box(gold, 0.06, 0.144, 0, 0.146, 0.068, 0.06);
-    } else if (!item) {
-      a.tube(gold, 0, 0.029, 0, 0.54, 0.54, 0.042);
-      a.tube(blue, 0, 0.056, 0, 0.423, 0.423, 0.039);
-      a.oval(cream, 0, 0.55, 0, 0.112, 0.112, 0.112);
-      a.ring(gold, 0, 0.55, 0, 0.22, 0.22, 0.038);
-    } else {
-      a.round(gold, 0, 0.264, 0, 0.68, 0.48, 0.478);
-      a.box(red, 0, 0.265, 0, 0.138, 0.489, 0.491);
-      a.ring(gold, 0, 0.715, 0, 0.164, 0.164, 0.049);
-    }
-    a.create(treasure, false);
-    return treasure;
-  }
+  let treasure, shown;
   return {
     root,
     animate(state, x, y, cx, cz, blocks, player, partner) {
@@ -466,18 +430,20 @@ export function buildCity(scene, mat, shadow, sun, white, rim, state) {
           !(partner && blocks(bx, -bz, partner, 1.65));
       }
       if (e && z === 1 && state.shops?.[0]) e.market.visible = false;
-      if (state.goal && (!treasure || lastItem !== state.item)) {
-        if (treasure) disposeGeometry(treasure);
-        treasure = buildProp(state.item);
-        lastItem = state.item;
+      const wanted = state.item + '|' + (state.text || '');
+      if (state.goal && (!treasure || shown !== wanted)) {
+        if (treasure) clearThing(treasure);
+        treasure = buildThing(root, mat, state.item, state.text);
+        shown = wanted;
       }
       if (treasure) treasure.visible = !!state.goal;
-      if (state.goal)
-        treasure.position.set(
-          state.goal[0],
-          0.066 + 0.05 * Math.sin(state.time * 2),
-          -state.goal[1],
-        );
+      if (state.goal) {
+        const [gx, gz] = state.goal;
+        // An object floats a little, which is how it is noticed. A sign is
+        // planted, and turns its face to whoever is looking.
+        treasure.position.set(gx, state.text ? 0 : 0.066 + 0.05 * Math.sin(state.time * 2), -gz);
+        treasure.rotation.y = state.text ? Math.atan2(cx - gx, gz - cz) : 0;
+      }
       if (snow) {
         const v = snow.geometry.attributes.position;
         for (let i = 0; i < v.count; i++)

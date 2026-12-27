@@ -111,6 +111,42 @@ class Freedom extends StatelessWidget {
   }
 }
 
+/// What the last answer was worth: « try again » in red, a good one in green.
+/// They used to share the green, so a mistake looked like a success.
+class AnswerBand extends StatelessWidget {
+  const AnswerBand(this.text, {super.key, required this.amiss});
+  final String text;
+  final bool amiss;
+  @override
+  Widget build(BuildContext context) {
+    final front = amiss ? const Color(0xff9c2336) : const Color(0xff075947);
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Container(
+        key: ValueKey(amiss ? 'moscow-retry' : 'moscow-ok'),
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+        color: amiss ? const Color(0xffffe4e1) : const Color(0xffdef8ed),
+        child: Row(
+          children: [
+            Icon(amiss ? Icons.replay_rounded : Icons.check_circle_rounded, size: 19, color: amiss ? front : const Color(0xff0a7a5f)),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                text,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 14, color: front, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class PrimaryAction extends StatelessWidget {
   const PrimaryAction(this.icon, this.label, {this.press, this.active = false, super.key});
   final IconData icon;
@@ -201,10 +237,7 @@ class _CitySettingsSheetState extends State<CitySettingsSheet> {
           contentPadding: EdgeInsets.zero,
           minVerticalPadding: 6,
           leading: Icon(chosen ? LucideIcons.circleCheck : LucideIcons.circle, color: chosen ? purple : null, size: 22),
-          title: Text(
-            scriptChoiceLabel(context.l10n, display, 'Cyrl'),
-            style: TextStyle(fontWeight: chosen ? FontWeight.w700 : FontWeight.w600, fontSize: 15),
-          ),
+          title: Text(scriptChoiceLabel(context.l10n, display, 'Cyrl'), style: TextStyle(fontWeight: chosen ? FontWeight.w700 : FontWeight.w600, fontSize: 15)),
           subtitle: Text(sample.under == null ? sample.lead : '${sample.lead}  ·  ${sample.under}'),
           onTap: chosen
               ? null

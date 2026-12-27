@@ -24,6 +24,15 @@ jobs:
         run: command -v ffmpeg && command -v ffprobe || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - run: pnpm install --frozen-lockfile
       - run: node --test apps/api/moscow-pilot/*.test.mjs
+      # The 3D street of Balade à Moscou is a small package of its own, outside the workspace. When a district cannot be
+      # built the app falls back to a flat drawing without a word: only these tests tell.
+      - name: 3D street of Moscow (every district is built, and the committed bundle matches its sources)
+        working-directory: apps/mobile_flutter/tool/moscow
+        run: |
+          pnpm --ignore-workspace install --frozen-lockfile --ignore-scripts
+          node --test *.test.js
+          pnpm run build
+          git diff --exit-code --stat -- ../../web/moscow-scene.js
       - run: pnpm typecheck
       - run: pnpm lint
       # turbo's default runs up to 10 package suites at once, each with its own vitest worker pool, on a 4-vCPU runner:

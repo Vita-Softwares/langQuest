@@ -91,11 +91,56 @@ void main() {
           expect(w.reachable(n), isTrue, reason: '${n.label} in $where');
         }
         for (final a in adventures.where((a) => a.zone == z)) {
-          expect(w.canStand(a.target), isTrue, reason: 'mission ${a.id} sends the player into something in $where: ${a.target}');
-          expect(near(reached, a.target, 1.5), isTrue, reason: 'mission ${a.id} in $where');
+          final at = a.errand?.at;
+          if (at == null) continue;
+          expect(w.canStand(at), isTrue, reason: 'mission ${a.id} sends the player into something in $where: $at');
+          expect(near(reached, at, .6), isTrue, reason: 'mission ${a.id} in $where');
+          expect(w.people.values.every((r) => (r.pos - at).distance > .9), isTrue, reason: 'mission ${a.id} puts its errand on a resident in $where');
         }
       }
       w.dispose();
+    }
+  });
+
+  test('a resident who leads the way walks around what stands in the street, and waits for the player', () {
+    final led = adventures.where((a) => a.errand?.task == Task.follow);
+    expect(led, isNotEmpty);
+    for (final a in led) {
+      // Everywhere they can be on their round when they are asked.
+      final scout = Neighborhood()..visit(a.zone, visitor: a.who);
+      final starts = [scout.people[a.who]!.pos];
+      for (var i = 0; i < 900; i++) {
+        scout.people[a.who]!.patrol(.1, const Offset(50, 50));
+        if ((scout.people[a.who]!.pos - starts.last).distance > 1) starts.add(scout.people[a.who]!.pos);
+      }
+      scout.dispose();
+      for (final from in starts) {
+        final w = Neighborhood()..visit(a.zone, visitor: a.who);
+        final guide = w.people[a.who]!..pos = from;
+        w
+          ..leader = a.who
+          ..destination = a.errand!.at;
+        // Out of sight, they stay where they are.
+        w.player.pos = from + const Offset(0, 9);
+        w.tick(.1);
+        expect(guide.pos, from, reason: 'mission ${a.id} leaves the player behind');
+        var seconds = 0.0;
+        while ((guide.pos - a.errand!.at!).distance > .1 && seconds < 40) {
+          w.player.pos = guide.pos - const Offset(1, 1);
+          w.tick(.05);
+          seconds += .05;
+          // A shoulder past a corner is fine, a walk through it is not.
+          if ((guide.pos - from).distance > .7) {
+            expect(
+              const [Offset.zero, Offset(.1, 0), Offset(-.1, 0), Offset(0, .1), Offset(0, -.1)].any((d) => w.canStand(guide.pos + d)),
+              isTrue,
+              reason: 'mission ${a.id}: ${a.who.label} walks through something at ${guide.pos}, from $from',
+            );
+          }
+        }
+        expect(seconds, lessThan(25), reason: 'mission ${a.id}: ${a.who.label} never gets there from $from');
+        w.dispose();
+      }
     }
   });
 

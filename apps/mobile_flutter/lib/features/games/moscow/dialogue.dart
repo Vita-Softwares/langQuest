@@ -110,6 +110,22 @@ List<String> missionWords(String ru) {
   return out;
 }
 
+/// [ru] as it is written, each word or dash with the number of the learning
+/// step of [missionWords] it belongs to.
+List<(String, int)> phraseSteps(String ru) {
+  final words = missionWords(ru), out = <(String, int)>[];
+  var step = 0, left = words.isEmpty ? 0 : words.first.split(' ').length;
+  for (final token in ru.split(RegExp(r'\s+'))) {
+    if (token.isEmpty) continue;
+    if (spokenWords(token).isNotEmpty) {
+      if (left == 0 && step + 1 < words.length) left = words[++step].split(' ').length;
+      left--;
+    }
+    out.add((token, step));
+  }
+  return out;
+}
+
 class Exchange {
   const Exchange(this.line, this.goal, this.replies);
   final Phrase line;
@@ -121,7 +137,7 @@ class Exchange {
 /// Typed and transcribed answers use the same branches. Check full words:
 /// "не хочу чай" should never count as a successful order for tea.
 class StreetDialogue {
-  StreetDialogue(this.person, Course course, {this.familiar = false, this.usual, this.practice, this.level = 3}) {
+  StreetDialogue(this.person, Course course, {this.familiar = false, this.usual, this.practice, this.cue, this.level = 3}) {
     if (person.lesson.isEmpty || practice != null) return;
     final mission = course.missions.firstWhere((m) => m.key == 'russian_${person.lesson}');
     for (final e in mission.expressions) {
@@ -167,6 +183,10 @@ class StreetDialogue {
   final bool familiar;
   final String? usual;
   final Phrase? practice;
+
+  /// What the resident says when [practice] is the learner's answer to it.
+  /// Without one, they say the sentence to repeat.
+  final Phrase? cue;
   final lines = <String, Phrase>{};
   String stage = 'start';
   bool retry = false, tea = false;
@@ -209,16 +229,17 @@ class StreetDialogue {
     final bye = Reply(thanks, 'end', 'большое спасибо|спасибо большое|до свидания|spasibo bolshoe');
     if (shortTalk) return _shortTalk();
     if (practice case final target?) {
-      if (level <= 2 && stage == 'end') return const Exchange(thanks, '', []);
-      if (level <= 2 && !segmented) return Exchange(target, target.fr, [Reply(target, 'end')]);
+      final asked = cue ?? target;
+      if (level <= 2 && stage == 'end') return Exchange(cue ?? thanks, '', const []);
+      if (level <= 2 && !segmented) return Exchange(asked, target.fr, [Reply(target, 'end')]);
       if (segmented) {
         final segment = _words.skip(part * chunk).take(chunk).join(' ');
         final model = Phrase(segment, romanize(segment), '', word: _recorded.contains(segment) ? segment : null);
-        return Exchange(target, target.fr, [Reply(model, part + 1 == parts ? 'end' : 'segment')]);
+        return Exchange(asked, target.fr, [Reply(model, part + 1 == parts ? 'end' : 'segment')]);
       }
       return stage == 'start'
-          ? Exchange(cityPhrase('Послушайте и повторите.', 'Écoutez et répétez.'), target.fr, [Reply(target, 'end')])
-          : Exchange(cityPhrase('До скорой встречи!', 'À très vite !'), '', []);
+          ? Exchange(cue ?? cityPhrase('Послушайте и повторите.', 'Écoutez et répétez.'), target.fr, [Reply(target, 'end')])
+          : Exchange(cue ?? cityPhrase('До скорой встречи!', 'À très vite !'), '', []);
     }
     if (person == Neighbor.dima && stage == 'start' && usual != null) {
       final order = usual == 'tea' ? chai : coffee;
