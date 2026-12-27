@@ -13,7 +13,7 @@ account is the one in `docs/runbooks/provisioning.md`). Answer: `success: true`,
 | Bucket | Created (UTC) | What it is |
 |---|---|---|
 | `langquest-course-audio` | 2026-12-14 02:36 | The bucket that `apps/api/wrangler.toml` and `apps/api/moscow-pilot/wrangler.toml` bind as `COURSE_AUDIO` |
-| one other bucket | 2026-11-02 03:02 | Not LangQuest's: no file of this repository names it, and its name is left out here |
+| one other bucket | 2026-11-02 03:02 | No file of this repository names it, so no Worker configured here binds it. Its name is left out of this note, and what it holds was not looked at |
 
 What follows from it:
 

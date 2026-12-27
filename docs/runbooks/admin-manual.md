@@ -371,7 +371,7 @@ action, entity and date.
 
 The two rows on R2 and on the hosted project were brought in line on 2026-12-27 with what was read that day
 (`docs/evidence/hosted-state-2026-12-27.md`). Until then the first asked for "**Cloudflare R2** enabled" and the second
-for a "**Hosted Supabase** project". R2 is enabled on the account, but its LangQuest bucket is `langquest-course-audio`
-(binding `COURSE_AUDIO`), which holds generated lesson speech for learners and takes no upload (`studio-release.md`,
-"Permanent lesson audio"); the media buckets are not created. The instance has one `super_admin`, granted 2026-12-13, so
-further roles are granted in §18 and no first admin has to be inserted.
+for a "**Hosted Supabase** project". R2 is enabled on the account, but the bucket the API uses there is
+`langquest-course-audio` (binding `COURSE_AUDIO`), which holds generated lesson speech for learners and takes no upload
+(`studio-release.md`, "Permanent lesson audio"); the media buckets are not created. The instance has one `super_admin`,
+granted 2026-12-13, so further roles are granted in §18 and no first admin has to be inserted.
