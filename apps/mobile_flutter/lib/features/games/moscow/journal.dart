@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/audio/clip_player.dart';
 import '../../../core/audio/clip_player_provider.dart';
 import '../../../core/audio/course_speech.dart';
-import '../../../core/services/app_state.dart';
 import '../../../core/audio/wav.dart';
 import '../../../core/backend/speech_check.dart';
 import '../../../core/theme/typography.dart';
@@ -19,27 +18,28 @@ import '../../mascot/melo_widget.dart';
 import 'city_book.dart';
 import 'city_controls.dart';
 import 'dialogue.dart';
+import 'errands.dart';
 import 'neighborhood.dart';
+import 'phrase_builder.dart';
 import 'preferences.dart';
 part 'missions.dart';
 part 'services.dart';
 part 'activities.dart';
 part 'projects.dart';
 part 'studio.dart';
-part 'scenes.dart';
 
-enum Panel { address, inbox, service, journal, map, person, missions, detail, clue, play, album, projects, activity, wardrobe, review, ending, reward }
+enum Panel { address, inbox, service, journal, map, person, missions, detail, album, projects, activity, wardrobe, review, ending, reward }
 
 class Trip {
-  const Trip(this.zone, {this.guide, this.inside = false, this.to, this.practice, this.done = 0, this.edge, this.open, this.storefront = false});
+  const Trip(this.zone, {this.guide, this.inside = false, this.to, this.practice, this.mission = false, this.edge, this.open, this.storefront = false});
   final StreetShop? guide;
   final bool storefront;
   final int zone;
   final Neighbor? to;
   final bool inside;
   final Phrase? practice;
-  // Words of [practice] already produced on the written path.
-  final int done;
+  // Go on with the running mission once in front of [to].
+  final bool mission;
   final int? edge;
   final Panel? open;
 }
@@ -103,21 +103,18 @@ class _Journal extends ConsumerState<CityJournal> {
   static const _unheard = 'Audio indisponible. La phrase reste accessible par écrit.';
   bool gloss = false, pending = false, playing = false;
   int request = 0, part = 0, variant = 0;
-  final picks = <int>[];
   Uint8List? photo;
   int tempo = 100;
   final taps = <int>[];
   final clock = Stopwatch()..start();
   final rng = math.Random();
   late bool swap = rng.nextBool();
-  List<String> pieces = [];
-  List<int> shuffled = [];
   bool get guided => widget.prefs.level <= 2;
   @override
   void initState() {
     super.initState();
     audio = ref.read(clipPlayerFactoryProvider)?.call();
-    if (page == Panel.play || page == Panel.clue || page == Panel.detail || page == Panel.reward) selected = b.active;
+    if (page == Panel.detail || page == Panel.reward) selected = b.active;
     // Opened from the street once the last step is done: close the mission
     // here, or ask how the film ends first.
     if (page == Panel.reward) {
@@ -134,8 +131,6 @@ class _Journal extends ConsumerState<CityJournal> {
       });
     }
     if (page == Panel.detail && widget.story != null) selected = widget.story;
-    if (page == Panel.play && b.active != null) setupWords(b.active!);
-    if (page == Panel.clue) cue(b.active!);
     if (page == Panel.person) who = widget.who!;
     if (page == Panel.projects) focus = b.homeBusiness;
     final said = widget.spoken;
@@ -174,26 +169,14 @@ class _Journal extends ConsumerState<CityJournal> {
     pending = playing = false;
     if (scroll.hasClients) scroll.jumpTo(0);
     input.clear();
-    picks.clear();
     taps.clear();
     photo = null;
     part = variant = 0;
     gloss = false;
     swap = rng.nextBool();
     page = next;
-    if (next == Panel.play || next == Panel.review) setupWords(selected!);
-    if (next == Panel.clue) cue(selected!);
     refresh(feedback ?? '');
     widget.changed?.call();
-  }
-
-  void cue(Adventure a) {
-    if (widget.prefs.autoVoice ?? ref.read(appStateProvider).learner.readAloud) {
-      prepareReplies(audio);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && page == Panel.clue) unawaited(read(a.ru));
-      });
-    }
   }
 
   Future<void> read(String ru, {bool slow = false}) async {
@@ -235,13 +218,13 @@ class _Journal extends ConsumerState<CityJournal> {
     }
   }
 
-  void go(int zone, {Neighbor? to, Panel? open, Phrase? practice, int done = 0}) {
+  void go(int zone, {Neighbor? to, Panel? open, Phrase? practice, bool mission = false}) {
     final locked = b.placeLock(zone);
     if (locked != null) {
       retry(locked);
       return;
     }
-    Navigator.pop(context, Trip(zone, to: to, open: open, practice: practice, done: done));
+    Navigator.pop(context, Trip(zone, to: to, open: open, practice: practice, mission: mission));
   }
 
   void back() => Navigator.pop(context);
@@ -285,7 +268,7 @@ class _Journal extends ConsumerState<CityJournal> {
     w(s),
     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _main),
   );
-  Widget line(String s, IconData icon, VoidCallback? tap, {String? sub, Color color = _main, Widget? trailing}) {
+  Widget line(String s, IconData icon, VoidCallback? tap, {String? sub, String? note, Color color = _main, Widget? trailing}) {
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(17),
@@ -299,7 +282,18 @@ class _Journal extends ConsumerState<CityJournal> {
               CircleAvatar(backgroundColor: color.withValues(alpha: .1), foregroundColor: color, radius: 20, child: Icon(icon, size: 21)),
               const SizedBox(width: 11),
               Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title(s, size: 16), if (sub != null) desc(sub)]),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    title(s, size: 16),
+                    if (sub != null) desc(sub),
+                    if (note != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 5),
+                        child: Text(w(note), style: const TextStyle(fontSize: 14, color: ink, height: 1.33)),
+                      ),
+                  ],
+                ),
               ),
               const SizedBox(width: 4),
               if (trailing != null) trailing else if (tap != null) const Icon(Icons.chevron_right_rounded, color: _text),
@@ -394,7 +388,6 @@ class _Journal extends ConsumerState<CityJournal> {
           TextButton(
             onPressed: () {
               gloss = !gloss;
-              if (b.active != null && page == Panel.clue) b.assisted = true;
               refresh();
             },
             child: Text(gloss ? 'Masquer' : 'Traduire'),
@@ -427,7 +420,6 @@ class _Journal extends ConsumerState<CityJournal> {
     Panel.projects => 'Mes projets',
     Panel.missions => 'Missions',
     Panel.detail => 'Histoire',
-    Panel.play || Panel.clue => 'Dans la ville',
     Panel.album => 'Souvenirs',
     Panel.wardrobe => 'Collection',
     Panel.review => 'En mémoire',
@@ -452,8 +444,6 @@ class _Journal extends ConsumerState<CityJournal> {
       Panel.person => person(),
       Panel.missions => browse(),
       Panel.detail => detail(),
-      Panel.clue => clue(),
-      Panel.play => play(),
       Panel.projects => projects(),
       Panel.activity => activity(),
       Panel.wardrobe => wardrobe(),
@@ -462,7 +452,7 @@ class _Journal extends ConsumerState<CityJournal> {
       Panel.ending => ending(),
       Panel.reward => finale(),
     };
-    final compact = [Panel.clue, Panel.play, Panel.activity, Panel.review, Panel.ending].contains(page);
+    final compact = [Panel.activity, Panel.review, Panel.ending].contains(page);
     return Theme(
       data: ThemeData.light(useMaterial3: true).copyWith(
         colorScheme: ColorScheme.fromSeed(seedColor: purple, primary: _main),
@@ -513,35 +503,7 @@ class _Journal extends ConsumerState<CityJournal> {
                   ),
                 ),
                 if (pending) const LinearProgressIndicator(),
-                if (message.isNotEmpty)
-                  Semantics(
-                    container: true,
-                    liveRegion: true,
-                    child: Container(
-                      key: ValueKey(amiss ? 'moscow-retry' : 'moscow-ok'),
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-                      color: amiss ? const Color(0xffffe4e1) : const Color(0xffdef8ed),
-                      child: Row(
-                        children: [
-                          Icon(
-                            amiss ? Icons.replay_rounded : Icons.check_circle_rounded,
-                            size: 19,
-                            color: amiss ? const Color(0xff9c2336) : const Color(0xff0a7a5f),
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: Text(
-                              w(message),
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 14, color: amiss ? const Color(0xff9c2336) : const Color(0xff075947), fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                if (message.isNotEmpty) AnswerBand(w(message), amiss: amiss),
                 Flexible(
                   child: SingleChildScrollView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 5, 16, 22), child: stack(body, gap: 10)),
                 ),

@@ -142,30 +142,24 @@ void main() {
     await _top(t, a.title);
     _latinOnly(t, 'in the mission card');
     await press(t, 'Accepter');
-    _latinOnly(t, 'with the mission accepted');
-    await t.tap(find.byTooltip('Fermer'));
-    await frames(t);
+    // What Olga says is readable at once: it used to wait for « Traduire ».
+    expect(find.text(a.ask), findsOneWidget);
+    expect(find.text('Myach pod skameykoy.'), findsOneWidget);
+    expect(find.text(a.cue.ru), findsNothing);
+    _latinOnly(t, 'in what the resident says');
+    await press(t, a.right);
+    _latinOnly(t, 'after the question');
+    await press(t, 'J’y vais');
     // With motion on, the street is drawn again on every frame, as on a phone.
     app.read(appStateProvider.notifier).setReduceMotion(false);
     await t.pump();
-    world.approach(a.who);
-    await frames(t);
     final main = find.byKey(const ValueKey('moscow-main'));
-    await t.tap(main);
-    await frames(t);
-    // The clue is readable at once: its reading used to wait for « Traduire ».
-    expect(find.text('Que faire ?'), findsOneWidget);
-    expect(find.text('Myach pod skameykoy.'), findsOneWidget);
-    expect(find.text(a.ru), findsNothing);
-    _latinOnly(t, 'in the clue');
-    await press(t, a.correct);
-    _latinOnly(t, 'after the clue');
 
-    world.player.pos = a.target;
+    world.player.pos = a.errand!.at!;
     await t.tap(find.byTooltip('Détails de la mission'));
     await frames(t);
     _latinOnly(t, 'in the errand');
-    await press(t, 'Retour au quartier');
+    await press(t, 'Y aller à pied');
     await t.sendKeyDownEvent(LogicalKeyboardKey.enter);
     await t.sendKeyUpEvent(LogicalKeyboardKey.enter);
     await frames(t);
@@ -174,16 +168,15 @@ void main() {
     await frames(t);
     await t.tap(main);
     await frames(t);
-    await press(t, 'Olga');
     // One word at a time: shown, then pressed, in Latin letters.
     expect(find.text('Mot 1 sur 3'), findsOneWidget);
-    for (final word in ['Myach', 'pod', 'skameykoy.']) {
+    for (final word in ['Vot', 'vash', 'myach!']) {
       _latinOnly(t, 'before the word « $word »');
       await _top(t, word);
     }
-    expect(find.text('Myach pod skameykoy.'), findsOneWidget);
-    _latinOnly(t, 'with the sentence complete');
-    await press(t, 'Valider');
+    expect(find.text('Spasibo! Ryzhik, lovi!'), findsOneWidget);
+    _latinOnly(t, 'in what the resident makes of it');
+    await press(t, 'Continuer');
     expect(find.text('Mission terminée'), findsOneWidget);
     _latinOnly(t, 'on the reward');
     expect(CityBook(app.read(learnerStoreProvider)).done, {10});
@@ -196,11 +189,7 @@ void main() {
     await press(t, 'Missions');
     await press(t, adventures[9].title);
     await press(t, 'Accepter');
-    await t.tap(find.byTooltip('Fermer'));
-    await frames(t);
-    await t.tap(find.byKey(const ValueKey('moscow-main')));
-    await frames(t);
-    final latin = find.text('Myach pod skameykoy.'), cyrillic = find.text(adventures[9].ru);
+    final latin = find.text('Myach pod skameykoy.'), cyrillic = find.text(adventures[9].cue.ru);
     expect(latin, findsOneWidget);
     expect(cyrillic, findsOneWidget);
     expect(t.getTopLeft(latin).dy, lessThan(t.getTopLeft(cyrillic).dy));

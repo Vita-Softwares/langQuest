@@ -14,7 +14,7 @@ import 'package:langquest_mobile/features/games/moscow/stage.dart';
 import 'package:langquest_mobile/features/mascot/melo_widget.dart';
 
 import 'moscow_expansion_test.dart' show finish;
-import 'moscow_test.dart' show enter, frames, press, send;
+import 'moscow_test.dart' show enter, frames, named, press, send;
 
 /// What a new player is told, and what keeps working while they play: the
 /// welcome, the next-step card, street notices and the keyboard.
@@ -70,8 +70,12 @@ void main() {
     await enter(t);
     await press(t, 'Carnet');
     await press(t, 'Missions');
-    await press(t, 'La balle de Ryzhik');
+    await press(t, 'Le ballon de Ryzhik');
     await press(t, 'Accepter');
+    // Olga speaks. Walking away leaves the mission open.
+    await press(t, 'Repartir');
+    await t.tap(find.byTooltip('Détails de la mission'));
+    await frames(t);
     await press(t, 'Mettre en pause');
     final notice = find.byKey(const ValueKey('moscow-notice'));
     expect(notice, findsOneWidget);
@@ -84,7 +88,7 @@ void main() {
     expect(notice, findsNothing);
     // The paused story is the next step on offer, one tap from resuming.
     expect(find.textContaining('Mission en pause'), findsOneWidget);
-    await press(t, 'La balle de Ryzhik');
+    await press(t, 'Le ballon de Ryzhik');
     expect(find.text('Reprendre'), findsOneWidget);
   });
 
@@ -164,35 +168,53 @@ void main() {
     await press(t, 'Missions');
     await press(t, a.title);
     await press(t, 'Accepter');
-    // The card stays in view above the sheet and follows it. It used to go
-    // on showing what was there before the mission was accepted.
+    // Leaving her there keeps the mission, and the street says what is next.
+    await press(t, 'Repartir');
     final card = find.byKey(const ValueKey('moscow-next-step'));
     Finder shows(String words) => find.descendant(of: card, matching: find.textContaining(words));
-    expect(find.text('Étape 1 sur 3'), findsOneWidget);
+    expect(shows('1/3'), findsOneWidget);
     expect(shows('Écouter Olga'), findsOneWidget);
     expect(shows(a.title), findsOneWidget);
-    await t.tap(find.byTooltip('Fermer'));
-    await frames(t);
     // One person, one button: the mission, not small talk.
     expect(world.awaited, Neighbor.olga);
     expect(says('Écouter Olga'), findsOneWidget);
     expect(find.text('Parler à Olga'), findsNothing);
     await t.tap(main);
     await frames(t);
-    expect(find.text('Que faire ?'), findsOneWidget);
-    await press(t, a.correct);
+    expect(find.text(a.ask), findsOneWidget);
+    // The top bar leads to no other story in the middle of this one.
+    expect(find.byTooltip('Activités'), findsNothing);
+    await press(t, a.right);
+    await press(t, 'J’y vais');
 
     // The errand. Nobody is waited on, and the ball has a button of its own.
     expect(world.awaited, isNull);
-    world.player.pos = a.target;
+    // Beside Olga, what she said can be heard again. The button offered
+    // small talk that led nowhere. It is not the purple one: that is kept
+    // for the ball.
+    expect(find.text('Réécouter Olga'), findsOneWidget);
+    expect(find.text('Parler à Olga'), findsNothing);
+    expect(main, findsNothing);
+    await press(t, 'Réécouter Olga');
+    expect(find.text(a.cue.ru), findsOneWidget);
+    expect(find.text(a.errand!.label), findsOneWidget);
+    // Enter presses the main button, whatever it says, face to face too.
+    Future<void> enterKey() async {
+      await t.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      await frames(t);
+    }
+
+    expect(find.text('J’y vais'), findsOneWidget);
+    await enterKey();
+    expect(shows('2/3'), findsOneWidget);
+    world.player.pos = a.errand!.at!;
     await t.tap(find.byTooltip('Détails de la mission'));
     await frames(t);
-    await press(t, 'Retour au quartier');
-    expect(says(a.action), findsOneWidget);
-    // Enter presses the main button, whatever it says.
-    await t.sendKeyDownEvent(LogicalKeyboardKey.enter);
-    await t.sendKeyUpEvent(LogicalKeyboardKey.enter);
-    await frames(t);
+    await press(t, 'Y aller à pied');
+    expect(says(a.errand!.label), findsOneWidget);
+    expect(find.text('Réécouter Olga'), findsOneWidget);
+    await enterKey();
     expect(CityBook(app.read(learnerStoreProvider)).paused, {10: 2});
 
     // Back with Olga, who waits again, however long the player takes.
@@ -205,14 +227,28 @@ void main() {
     expect(says('Répondre à Olga'), findsOneWidget);
     await t.tap(main);
     await frames(t);
-    await press(t, 'Olga');
+    // An answer is expected: no key gives it in the player's place.
+    await enterKey();
     expect(find.text('Mot 1 sur 3'), findsOneWidget);
-    await press(t, 'Parler');
-    for (final word in a.ru.split(' ')) {
-      await send(t, word);
-    }
+    final words = a.say.ru.split(' ');
+    await t.tap(find.widgetWithText(FilledButton, words.first).last);
     await frames(t);
-    // Saying the phrase was the last thing asked: no extra « Terminer ».
+    // Said aloud, the answer goes on from the words already put in place,
+    // and back. Olga's question stays above it.
+    await press(t, 'Parler');
+    expect(find.text('Dites un mot · 2/3'), findsOneWidget);
+    expect(find.text(a.back!.ru), findsOneWidget);
+    await send(t, words[1]);
+    expect(find.text('Dites un mot · 3/3'), findsOneWidget);
+    await press(t, 'Mots');
+    expect(find.text('Mot 3 sur 3'), findsOneWidget);
+    await press(t, 'Parler');
+    await send(t, words.last);
+    await frames(t);
+    // Olga answers, then the mission closes: no extra « Terminer ».
+    expect(find.text(a.reaction.ru), findsOneWidget);
+    expect(find.text('Continuer'), findsOneWidget);
+    await enterKey();
     expect(find.text('Mission terminée'), findsOneWidget);
     expect(find.text('+${a.reward} ₽'), findsOneWidget);
     expect(CityBook(app.read(learnerStoreProvider)).done, {10});
@@ -224,6 +260,39 @@ void main() {
     expect(find.byTooltip('Quitter'), findsOneWidget);
     expect(world.awaited, isNull);
     expect(says('Parler à Olga'), findsOneWidget);
+  });
+
+  testWidgets('what an errand reads is a sign on the street, or the object that says it', (t) async {
+    final app = await enter(t);
+    final store = app.read(learnerStoreProvider);
+    await press(t, 'Quitter');
+    // At the market, two missions left at their errand: a price on a stall,
+    // and the notice of a parcel. Everything to read used to be a blue sign.
+    await store.writeHistory(CityBook.key, '{"zone":2,"paused":{"18":1,"22":1},"memo":{"intro":"1"}}');
+    await press(t, 'Balade à Moscou');
+    final world = t.widget<StreetStage>(find.byType(StreetStage).first).world!;
+    for (final (id, object) in [(18, ''), (22, 'letter')]) {
+      final a = adventures[id - 1], errand = a.errand!;
+      await press(t, 'Carnet');
+      await press(t, 'Missions');
+      // The card on the street, behind the list, can carry the same title.
+      await t.ensureVisible(named(a.title).last);
+      await t.tap(named(a.title).last);
+      await frames(t);
+      await press(t, 'Reprendre');
+      expect((world.object, world.notice), (object, object.isEmpty ? errand.sign : ''));
+      world.player.pos = errand.at!;
+      await t.tap(find.byTooltip('Détails de la mission'));
+      await frames(t);
+      await press(t, 'Y aller à pied');
+      await t.tap(find.byKey(const ValueKey('moscow-main')));
+      await frames(t);
+      expect(find.text(errand.sign), findsOneWidget);
+      expect(find.text(errand.done), findsOneWidget);
+      await press(t, 'Compris');
+      expect(CityBook(store).paused[id], 2);
+      expect((world.object, world.notice), ('', ''));
+    }
   });
 
   testWidgets('a locked door is never the main button, and an open one is', (t) async {

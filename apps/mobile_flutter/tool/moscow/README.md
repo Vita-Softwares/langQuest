@@ -1,6 +1,6 @@
 # Balade à Moscou
 
-Flutter owns navigation, collision, camera movement, NPC routes, sound, avatar settings and dialogue. The web game loads `web/moscow-scene.js` the first time the learner enters the neighborhood. The Three.js canvas draws the poses from Flutter. It has no separate animation loop. On native platforms and browsers without WebGL 2, Flutter draws the scene with the simpler built-in painter. Conversations keep this surface alive. Both renderers use the same off-center perspective projection for the camera and the speaker’s bubble. The bubble follows clip playback by estimating word positions from elapsed audio. The voice meter drives the speaker’s mouth on the web.
+Flutter owns navigation, collision, camera movement, NPC routes, sound, avatar settings and dialogue. The web game loads `web/moscow-scene.js` the first time the learner enters the neighborhood. The Three.js canvas draws the poses from Flutter. It has no separate animation loop. On native platforms and browsers without WebGL 2, Flutter draws the scene with the simpler built-in painter. It also takes over for the rest of the visit when the web scene stops on an error, and the browser console says why (“3D street of Moscow unavailable”). Conversations keep this surface alive. Both renderers use the same off-center perspective projection for the camera and the speaker’s bubble. The bubble follows clip playback by estimating word positions from elapsed audio. The voice meter drives the speaker’s mouth on the web.
 
 A touch sets the center of the invisible joystick until release. The first six logical pixels keep taps stationary. A press that starts on the main button may slide as far as on any other button before it steers instead, and a second finger can press that button while the first one walks. With the default sensitivity, the avatar reaches full walking speed 33.5 pixels from the original touch. Beyond 90 pixels, the walk eases into a run. At 150 pixels and beyond, the avatar runs at 1.6 times walking speed. Pull back toward the starting point to slow down or release to stop. These running distances stay the same at every sensitivity.
 
@@ -14,7 +14,7 @@ In **Réglages → Liberté de parole**, level 1 teaches one word at a time. Eac
 
 Russian is written the way the learner chose for the course in the app (**Réglages → Affichage → Écriture**): Cyrillic, Latin letters, or both with one leading. The game has no switch of its own. **Réglages → Écriture du russe** in the game shows the same four choices and saves them to the app. `script.dart` holds the rule. A dialogue line shows both writings when the learner reads both (`cityLine`). A button, a tile, a caption or a shop sign has room for one and takes the letters that lead (`cityLabel`). Signs painted in the street follow the same letters in both renderers: Dart sends `latin` with the scene and `shapes.js` spells them with the same table. Typed answers are accepted in Cyrillic and in Latin letters (`saysRussian`). Check with **Lettres latines** that no Cyrillic is left in a talk, in the Carnet, at the furniture counter or on the café sign.
 
-Mission listening keeps the authored recording. At level 1, learners build the reply one word at a time and retry only the current word. Spoken practice also accepts the entire answer in one take. At level 2 the speaking guide groups up to two words. In the furniture store, start with a single noun, then the chosen model at level 2. Confirm the displayed amount in digits at both levels. Longer orders and prices in words start at level 3.
+In a mission, the answer is built one word at a time at level 1, and a mistake asks only for the current word again. From level 2, the words come in disorder. **Écrire** types the answer and **Parler** says it: one word at a time at level 1, up to two at level 2, and the whole answer in one take is always accepted. In the furniture store, start with a single noun, then the chosen model at level 2. Confirm the displayed amount in digits at both levels. Longer orders and prices in words start at level 3.
 
 **Voix automatiques des personnages** follows the app’s read-aloud preference until explicitly changed. **Sons du quartier** controls ambience separately. On the web, the first gesture prepares a reusable audio element for delayed responses. A failed playback can retry the same clip once before sound starts. Leaving the conversation cancels pending playback. In a phone browser, mute the ambience, speak twice at level 5 and verify that both replies start without touching the speaker. Test the reverse setting with automatic voice disabled and replay enabled.
 
@@ -22,7 +22,7 @@ Mission listening keeps the authored recording. At level 1, learners build the r
 
 With French as the source and Russian as the target, open **Mini-jeux → Balade à Moscou** or **#/play/moscow**. Each session opens in free roam. Use the street’s **Plan de Moscou** icon to visit the nine neighborhoods. Tap a locked pin to see its requirement. Travel arrives outdoors. Walk up to a door to enter. Crossing a district boundary checks the same unlock conditions. **Retrouver quelqu’un** appears only for residents whose first mission you have finished. An invitation to a new resident takes you to the neighborhood and leaves the search to you. Talk to a resident and choose **Activités** to find free activities and stories.
 
-**Carnet → Missions** holds 40 stories per district, eight per language level from A1 through C1. All 360 entries can be searched from day one. Everyone starts at A1 and advances automatically after eight distinct completions at the current level. Replays do not count again. Series require the preceding episode. The level filter changes only the list and is independent of **Réglages → Liberté de parole**. The game recalculates the level from previous completions and preserves accepted stories when upgrading an older save. An accepted story has a listening decision, a walking objective, an interaction and a final Russian response. The header points to the next task. Tap its three dots to pause. Incomplete stories save their step locally. To repeat a finished story, select it under **Terminées**. A replay preserves the original rewards and ending. Vocabulary practice resurfaces in **Souvenirs et amitiés**.
+**Carnet → Missions** holds 40 stories per district, eight per language level from A1 through C1. All 360 entries can be searched from day one. Everyone starts at A1 and advances automatically after eight distinct completions at the current level. Replays do not count again. Series require the preceding episode. The level filter changes only the list and is independent of **Réglages → Liberté de parole**. The game recalculates the level from previous completions and preserves accepted stories when upgrading an older save. A mission’s page says who needs what, and lists its two or three steps. **Accepter** starts the conversation when the resident is near, and the street otherwise. The card at the top of the street names the next step. Tap its three dots to pause. The purple button is kept for that step: while the mission is elsewhere, the other things to do nearby are white. Incomplete stories save their step locally. To repeat a finished story, select it under **Terminées**. A replay preserves the original rewards and ending. Vocabulary practice resurfaces in **Souvenirs et amitiés**.
 
 Moscow time (UTC+3) sets the lighting, and a local seasonal weather simulation changes every four hours. Both refresh while playing and on resume. **Carnet → Messages et invitations** holds invitations, messages and optional encounters. An unexpected event can arrive after 35–85 seconds of walking. One event per Moscow day is saved until answered or declined.
 
@@ -40,7 +40,35 @@ At Marché de l’Horloge, walk left to the sofa under **МЕБЕЛЬ**. Tap **M
 
 The city ledger uses the device preference key `langquest.moscow.fr-ru.city.v1` with the app's usual course-mode suffix. A single small game-rendered portrait is stored separately. No microphone recordings or conversation transcripts go into the city ledger. Activities use a mixture of authored text, tap gestures and the existing conversation practice controls. The local portrait and detailed environmental reactions require WebGL.
 
-When editing the catalogue, keep numeric mission IDs and resident slots stable across saves. Keep the Russian audio allowlist and resident names in `apps/api/moscow-pilot/city.json` aligned with the Flutter catalogue. The expansion test checks coverage, navigation, save and replay behavior, project orders, and the constellation story. Run it from the mobile app with the API directory available.
+## Missions
+
+A mission is one small story, written in one entry of `lib/features/games/moscow/stories/<quartier>.dart`. `stories.dart` describes each part.
+
+| Part | What it is | Le ballon de Ryzhik |
+| --- | --- | --- |
+| `need` | Who needs what, read before accepting | The dog has lost his ball and will not move |
+| `cue`, `ask`, `right`, `wrong` | What the resident says, and a question to check that it was understood | “The ball is under the bench.” Where is the ball? |
+| `errand` | What that sends the player to do on the street (optional) | Pick up the ball, by the bench |
+| `back` | What the resident says on their return (optional) | “Did you find the ball?” |
+| `puzzle` | Something to sort out together before answering (optional) | |
+| `say` | What the player answers | “Here is your ball!” |
+| `reaction` | What the resident makes of it | “Thank you! Ryzhik, catch!” |
+
+An errand is one of five: `take` an object, `read` a Russian sign (or what an object says, such as a parcel notice), `act` on the spot, `ask` another resident of the district, or `follow` the resident, who leads the way around what stands in the street and waits. Its label can name what the resident asked for: until they have been heard, the mission page only gives the kind of errand (`Task.kind`).
+
+When writing or changing one:
+
+- The title and `need` say why it matters, never the answer to `ask`.
+- Each step follows from the one before. The errand is what the cue asked for, and the answer brings back what the errand found.
+- `say` is the player’s own line, never the resident’s said back, and has no form that gives the player’s gender away.
+- A resident keeps to their own work: the waiter serves the tea, the visitor orders it. They also keep to “ты” or “вы”, in their small talk (`catalogue.dart`) as in their missions.
+- The words match what stands in the street: the colour of an object in `things.js`, what a resident wears in `residents.js`.
+- Numbers are written in words and Russian lines have no Latin letters, because they are read aloud. Signs may have figures.
+- Keep the numeric IDs, series, episodes and resident slots stable: saves go by them.
+- Add every new Russian line to `audio` in `apps/api/moscow-pilot/city.json`, with the voice of whoever says it (`Puck` for the player), then deploy the Moscow Worker. Until then the line is silent. Keep the lines the published game still asks for.
+- A new object needs a name in `enum Thing`, an icon in `errands.dart` and a model in `things.js`.
+
+`test/moscow_stories_test.dart` reads all 360 the way a player would and names the ones that break these rules. `test/moscow_playthrough_test.dart` plays them from the first line to the last by touching what is on the screen of a small phone. The expansion test checks coverage, navigation, save and replay behavior, project orders, and the constellation story. Run them from the mobile app with the API directory available.
 
 ## Phone controls
 
@@ -70,9 +98,11 @@ Run these commands from `apps/mobile_flutter` after changing the JavaScript. Com
 ```sh
 cd tool/moscow
 pnpm --ignore-workspace install --frozen-lockfile --ignore-scripts
-node --test cast.test.js
+node --test *.test.js
 pnpm run build
 ```
+
+`city.test.js` builds every district by day and by night, outdoors and in, so a district that stops on an error is caught there and not by the players, who would get the painter instead. When the bundle changes, also change the `?v=` of its address in `stage_web.dart`: browsers keep the old one otherwise. The CI runs these tests and fails when the committed bundle does not match its sources.
 
 The district uses metres. A positive north coordinate in `neighborhood.dart` corresponds to negative Z in the renderer. Keep the buildings, stall, pond and other obstacles aligned when changing the layout: the renderer and `neighborhood.dart` each keep their own list of what is solid. Anything drawn between 0.35 m and 1.45 m high inside a district's walkable area needs a rectangle in `obstacles` or `limits`, or in `sometimes` when it is only there part of the time (the learner's stall, the premiere poster, the red-carpet ropes). `test/moscow_world_test.dart` walks every district on a 10 cm grid and fails when a wall cuts off a resident, a mission spot, a door or a way out.
 
@@ -109,10 +139,10 @@ node tool/moscow/prepare-pilot.mjs build/web /tmp/moscow-preview/dist
 ## Checks
 
 ```sh
-flutter test test/moscow_test.dart test/moscow_expansion_test.dart
-node tool/moscow/cast.test.js
-dart analyze lib test/moscow_test.dart
-node ../api/moscow-pilot/worker.test.mjs
+flutter test test/moscow_*_test.dart test/moscow_test.dart
+(cd tool/moscow && node --test *.test.js)
+flutter analyze
+(cd ../api && node --test moscow-pilot/*.test.mjs)
 ```
 
 On a phone, hold right or left in an open area for one full circle. Move your thumb straight above the same starting point, then below it. Check that you walk forward and back without the view flipping. Release to stop. Tap a resident. Check that both characters turn to face one another, the speaker stays visible above the response buttons and the street is still visible. Try the speaker icon and **Lent**, then open **Réglages** to adjust **Liberté de parole** mid-conversation. Check clues, translations and the keyboard on a narrow phone. Save a new avatar in settings. Check that **Repartir** returns to the same spot, that **Quitter** returns to the games list and that the avatar survives a reload. In **Graphismes allégés** the renderer disables detailed shadows and caps the canvas at 420,000 pixels.

@@ -9,6 +9,16 @@ import 'furnishings.dart';
 import 'script.dart';
 part 'catalogue.dart';
 part 'city.dart';
+part 'stories.dart';
+part 'stories/iskra.dart';
+part 'stories/etangs.dart';
+part 'stories/marche.dart';
+part 'stories/brique.dart';
+part 'stories/orbite.dart';
+part 'stories/gare.dart';
+part 'stories/foire.dart';
+part 'stories/sokolniki.dart';
+part 'stories/quai.dart';
 
 bool canVisitMoscow(Course? course) => course?.track.id == 'russian' && course?.source == 'fr';
 
@@ -192,8 +202,10 @@ class Neighborhood extends ChangeNotifier {
   String sign(String text) => latin ? romanize(text) : text;
   int festival = 0;
   int decoration = 0;
+  // Where the running errand happens, what stands there (the name of a
+  // [Thing]) and what is written on it.
   Offset? treasure;
-  String object = '';
+  String object = '', notice = '';
   Neighbor? leader;
   Offset? destination;
   // The resident the running mission needs next. They stay where they are
@@ -239,6 +251,19 @@ class Neighborhood extends ChangeNotifier {
     return null;
   }
 
+  static const _guestSpot = Offset(-1.22, 1.73);
+
+  /// Brings in the resident of another district a story takes place with
+  /// here. They only came along with a journey: a story accepted on the spot
+  /// told the player to go to the district they were standing in.
+  void welcome(Neighbor visitor) {
+    if (inside || people.containsKey(visitor)) return;
+    people[visitor] = Walker(_guestSpot, 2.7);
+    residentsHere.add(visitor);
+    player.pos = _stand(player.pos);
+    sceneRevision++;
+  }
+
   void visit(int next, {bool interior = false, Neighbor? visitor, int? edgeFrom}) {
     _visit(next, interior: interior, visitor: visitor, edgeFrom: edgeFrom);
     notifyListeners();
@@ -259,6 +284,7 @@ class Neighborhood extends ChangeNotifier {
     engaged = talking = false;
     focus = leader = awaited = _chosen = null;
     destination = treasure = null;
+    _way = null;
     trick = '';
     zone = next;
     inside = interior;
@@ -360,7 +386,7 @@ class Neighborhood extends ChangeNotifier {
       if (zone == 4) limits.add(const Rect.fromLTRB(.85, 5.56, 3.45, 8));
     }
     if (!inside && visitor != null && !people.containsKey(visitor)) {
-      people[visitor] = Walker(const Offset(-1.22, 1.73), 2.7);
+      people[visitor] = Walker(_guestSpot, 2.7);
     }
     residentsHere
       ..clear()
@@ -439,16 +465,69 @@ class Neighborhood extends ChangeNotifier {
     notifyListeners();
   }
 
+  // The corners of the way the guide is on, worked out when they set off.
+  List<Offset>? _way;
   void _follow(double dt) {
-    final guide = people[leader];
-    if (guide == null || destination == null || engaged) return;
-    final v = destination! - guide.pos;
+    final guide = people[leader], to = destination;
+    if (guide == null || to == null) {
+      _way = null;
+      return;
+    }
+    if (engaged) return;
+    final way = _way?.lastOrNull == to ? _way! : _way = _around(guide.pos, to);
+    if (way.length > 1 && (way.first - guide.pos).distance < .09) way.removeAt(0);
+    final v = way.first - guide.pos;
     guide.stride = 0;
     if (v.distance < .09 || (guide.pos - player.pos).distance > 4.8) return;
     guide.yaw = math.atan2(v.dx, v.dy);
     guide.pos += v * (math.min(dt * 1.44, v.distance) / v.distance);
     guide.step += dt * 7;
     if (!reduced) guide.stride = math.sin(guide.step) * .86;
+  }
+
+  /// The way from [from] to [to] around what stands in the street, in as few
+  /// straight lines as it takes. Guides went straight on, through the pond if
+  /// it was there.
+  List<Offset> _around(Offset from, Offset to) {
+    bool open(Offset a, Offset b) {
+      final n = math.max(1, ((b - a).distance / .1).ceil());
+      for (var i = 0; i <= n; i++) {
+        final p = Offset.lerp(a, b, i / n)!;
+        // Someone standing behind a counter can always leave it.
+        if ((p - from).distance > .6 && !_clear(p)) return false;
+      }
+      return true;
+    }
+
+    if (open(from, to)) return [to];
+    const cell = .3;
+    Offset at((int, int) c) => from + Offset(c.$1 * cell, c.$2 * cell);
+    final came = <(int, int), (int, int)?>{(0, 0): null}, next = [(0, 0)];
+    (int, int)? last;
+    for (var k = 0; k < next.length && last == null; k++) {
+      final c = next[k];
+      for (final (dx, dy) in const [(0, 1), (1, 0), (0, -1), (-1, 0), (1, 1), (1, -1), (-1, -1), (-1, 1)]) {
+        final to = (c.$1 + dx, c.$2 + dy);
+        if (came.containsKey(to) || !open(at(c), at(to))) continue;
+        came[to] = c;
+        next.add(to);
+      }
+      if ((at(c) - to).distance < cell && open(at(c), to)) last = c;
+    }
+    if (last == null) return [to];
+    final line = [to];
+    for ((int, int)? c = last; c != null; c = came[c]) {
+      line.insert(0, at(c));
+    }
+    final way = <Offset>[];
+    for (var i = 0; i < line.length - 1;) {
+      var j = line.length - 1;
+      while (j > i + 1 && !open(line[i], line[j])) {
+        j--;
+      }
+      way.add(line[i = j]);
+    }
+    return way;
   }
 
   static Map<Neighbor, Walker> _pondCrew() => {
@@ -495,6 +574,7 @@ class Neighborhood extends ChangeNotifier {
   static const deadZone = 6.0, _walkTravel = 44.0 / 1.6;
   static const _runStart = 90.0, _fullRun = 150.0;
   static const _turnSpeed = 1.92 * 1.10;
+
   /// A drag this long starts to run. The thumb ring shows the change.
   static const runFrom = _runStart;
   Offset? _origin;
